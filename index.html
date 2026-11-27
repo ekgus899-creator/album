@@ -1,0 +1,3896 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>모노그래프 — 포토 앨범 &amp; PDF 제작기</title>
+    <meta
+      name="description"
+      content="여러 장의 사진을 올려 한 쪽에 한 장씩 제목과 설명을 적고, 이전·다음으로 넘겨보며 PDF로 저장할 수 있는 단일 HTML 포토 앨범 앱입니다."
+    />
+    <meta property="og:title" content="모노그래프 — 포토 앨범 &amp; PDF 제작기" />
+    <meta
+      property="og:description"
+      content="여러 장의 사진을 올려 한 쪽에 한 장씩 제목과 설명을 적고, 이전·다음으로 넘겨보며 PDF로 저장할 수 있는 단일 HTML 포토 앨범 앱입니다."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Google Fonts: Editorial Serif + Clean Korean/Latin Sans + Public Korean Fonts + Tabular Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=JetBrains+Mono:wght@400;500&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- jsPDF CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+    <style>
+      :root {
+        --bg-canvas: #f7f7f6;
+        --bg-surface: #ffffff;
+        --bg-subtle: #efefed;
+        --bg-mat: #fafaf9;
+        --border-hairline: #e4e4e7;
+        --border-strong: #d4d4d8;
+        --ink-primary: #111113;
+        --ink-secondary: #52525b;
+        --ink-muted: #71717a;
+        --accent: #2563eb;
+        --accent-hover: #1d4ed8;
+        --danger: #dc2626;
+        --danger-soft: #fef2f2;
+        --font-serif: "Noto Serif KR", Georgia, serif;
+        --font-sans: "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+        --shadow-page: 0 20px 50px -12px rgba(17, 17, 19, 0.08), 0 4px 14px -4px rgba(17, 17, 19, 0.04);
+        --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background-color: var(--bg-canvas);
+        color: var(--ink-primary);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+        line-height: 1.5;
+        min-height: 100vh;
+      }
+
+      button,
+      input,
+      textarea {
+        font-family: inherit;
+      }
+
+      button:focus-visible,
+      input:focus-visible,
+      textarea:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      /* Top Bar (3-zone contract) */
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        background: rgba(247, 247, 246, 0.92);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--border-hairline);
+      }
+
+      .topbar-inner {
+        max-width: 1320px;
+        margin: 0 auto;
+        padding: 14px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 32px;
+      }
+
+      .brand {
+        font-family: var(--font-serif);
+        font-size: 1.125rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--ink-primary);
+        white-space: nowrap;
+        flex-shrink: 0;
+        text-decoration: none;
+        cursor: default;
+      }
+
+      .topbar-nav {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+      }
+
+      .nav-link-btn {
+        background: none;
+        border: none;
+        padding: 8px 4px;
+        min-height: 40px;
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: var(--ink-secondary);
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        position: relative;
+        transition: color 160ms var(--ease-out);
+      }
+
+      .nav-link-btn:hover:not(:disabled) {
+        color: var(--ink-primary);
+      }
+
+      .nav-link-btn.is-active {
+        color: var(--ink-primary);
+        font-weight: 600;
+      }
+
+      .nav-link-btn.is-active::after {
+        content: "";
+        position: absolute;
+        left: 4px;
+        right: 4px;
+        bottom: 4px;
+        height: 1.5px;
+        background-color: var(--ink-primary);
+      }
+
+      .nav-link-btn:disabled {
+        opacity: 0.38;
+        cursor: not-allowed;
+      }
+
+      .topbar-actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-shrink: 0;
+      }
+
+      .btn-primary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 40px;
+        padding: 8px 18px;
+        border-radius: 8px;
+        border: none;
+        background-color: var(--ink-primary);
+        color: #ffffff;
+        font-size: 0.875rem;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background-color 160ms var(--ease-out), transform 120ms var(--ease-out);
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background-color: #27272a;
+      }
+
+      .btn-primary:active:not(:disabled) {
+        transform: scale(0.985);
+      }
+
+      .btn-primary:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+
+      .btn-accent {
+        background-color: var(--accent);
+      }
+
+      .btn-accent:hover:not(:disabled) {
+        background-color: var(--accent-hover);
+      }
+
+      .btn-secondary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 40px;
+        padding: 8px 16px;
+        border-radius: 8px;
+        border: 1px solid var(--border-strong);
+        background-color: var(--bg-surface);
+        color: var(--ink-primary);
+        font-size: 0.875rem;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out), transform 120ms var(--ease-out);
+      }
+
+      .btn-secondary:hover:not(:disabled) {
+        background-color: var(--bg-subtle);
+        border-color: #a1a1aa;
+      }
+
+      .btn-secondary:disabled {
+        opacity: 0.38;
+        cursor: not-allowed;
+      }
+
+      /* Main Layout */
+      .main-container {
+        max-width: 1320px;
+        margin: 0 auto;
+        padding: 28px 24px 64px;
+      }
+
+      /* Empty State */
+      .empty-stage {
+        max-width: 960px;
+        margin: 24px auto 0;
+      }
+
+      .empty-hero {
+        display: grid;
+        grid-template-columns: 1.05fr 0.95fr;
+        gap: 40px;
+        align-items: stretch;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        border-radius: 16px;
+        padding: 40px;
+        box-shadow: var(--shadow-page);
+      }
+
+      .empty-copy {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+
+      .empty-kicker {
+        font-size: 0.8125rem;
+        color: var(--ink-muted);
+        margin-bottom: 14px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .empty-title {
+        font-family: var(--font-serif);
+        font-size: clamp(1.75rem, 3vw, 2.35rem);
+        font-weight: 700;
+        line-height: 1.28;
+        letter-spacing: -0.02em;
+        margin: 0 0 16px;
+        color: var(--ink-primary);
+        text-wrap: balance;
+      }
+
+      .empty-desc {
+        font-size: 0.95rem;
+        color: var(--ink-secondary);
+        line-height: 1.7;
+        margin: 0 0 28px;
+      }
+
+      .empty-features {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 16px;
+        font-size: 0.8125rem;
+        color: var(--ink-muted);
+        margin-top: 24px;
+        padding-top: 20px;
+        border-top: 1px solid var(--border-hairline);
+      }
+
+      .dropzone-box {
+        border: 1.5px dashed var(--border-strong);
+        border-radius: 12px;
+        background-color: var(--bg-mat);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 36px 24px;
+        cursor: pointer;
+        transition: border-color 180ms var(--ease-out), background-color 180ms var(--ease-out);
+      }
+
+      .dropzone-box:hover,
+      .dropzone-box.is-dragover {
+        border-color: var(--accent);
+        background-color: #eff6ff;
+      }
+
+      .dropzone-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--ink-primary);
+        margin-bottom: 16px;
+      }
+
+      .dropzone-title {
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: var(--ink-primary);
+        margin: 0 0 6px;
+      }
+
+      .dropzone-sub {
+        font-size: 0.8125rem;
+        color: var(--ink-muted);
+        margin: 0 0 18px;
+      }
+
+      /* Workspace Toolbar (below top bar) */
+      .workspace-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        flex-wrap: wrap;
+        margin-bottom: 24px;
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--border-hairline);
+      }
+
+      .album-title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex: 1;
+        min-width: 240px;
+      }
+
+      .album-title-input {
+        width: 100%;
+        max-width: 420px;
+        font-family: var(--font-serif);
+        font-size: 1.25rem;
+        font-weight: 700;
+        color: var(--ink-primary);
+        background: transparent;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        padding: 6px 10px;
+        margin-left: -10px;
+        transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+      }
+
+      .album-title-input:hover {
+        background-color: rgba(255, 255, 255, 0.7);
+        border-color: var(--border-hairline);
+      }
+
+      .album-title-input:focus {
+        background-color: var(--bg-surface);
+        border-color: var(--accent);
+        outline: none;
+      }
+
+      .album-meta {
+        font-size: 0.8125rem;
+        color: var(--ink-muted);
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .workspace-controls {
+        display: flex;
+        align-items: center;
+        gap: 10px 14px;
+        flex-wrap: wrap;
+      }
+
+      .control-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .control-label {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--ink-muted);
+        white-space: nowrap;
+      }
+
+      .segmented {
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: wrap;
+        padding: 3px;
+        background-color: var(--bg-subtle);
+        border-radius: 8px;
+        gap: 2px;
+      }
+
+      .segmented-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: none;
+        background: transparent;
+        color: var(--ink-secondary);
+        font-size: 0.8rem;
+        font-weight: 500;
+        padding: 5px 10px;
+        min-height: 32px;
+        border-radius: 6px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+      }
+
+      .segmented-btn.is-active {
+        background-color: var(--bg-surface);
+        color: var(--ink-primary);
+        font-weight: 600;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+      }
+
+      .theme-swatch {
+        width: 11px;
+        height: 11px;
+        border-radius: 3px;
+        border: 1px solid rgba(17, 17, 19, 0.22);
+        flex-shrink: 0;
+      }
+
+      /* Single-Page Album Spread */
+      .spread-wrapper {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 20px;
+      }
+
+      .album-stage {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 48px minmax(0, 920px) 48px;
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+      }
+
+      .side-nav-btn {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        border: 1px solid var(--border-strong);
+        background: var(--bg-surface);
+        color: var(--ink-primary);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: background-color 160ms var(--ease-out), transform 140ms var(--ease-out), border-color 160ms var(--ease-out);
+      }
+
+      .side-nav-btn:hover:not(:disabled) {
+        background-color: var(--ink-primary);
+        color: #ffffff;
+        border-color: var(--ink-primary);
+      }
+
+      .side-nav-btn:disabled {
+        opacity: 0.28;
+        cursor: not-allowed;
+      }
+
+      .page-sheet {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        border-radius: 12px;
+        box-shadow: var(--shadow-page);
+        padding: 32px 40px 36px;
+        width: 100%;
+        transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
+      }
+
+      .page-sheet.is-transitioning {
+        opacity: 0.55;
+        transform: translateY(2px);
+      }
+
+      .page-sheet-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 20px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--border-hairline);
+      }
+
+      .page-counter {
+        font-family: var(--font-mono);
+        font-size: 0.8125rem;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink-muted);
+      }
+
+      .page-sheet-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .icon-text-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 5px 10px;
+        min-height: 32px;
+        border-radius: 6px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--ink-secondary);
+        font-size: 0.78rem;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+      }
+
+      .icon-text-btn:hover:not(:disabled) {
+        background-color: var(--bg-subtle);
+        color: var(--ink-primary);
+      }
+
+      .icon-text-btn.is-danger:hover:not(:disabled) {
+        background-color: var(--danger-soft);
+        color: var(--danger);
+      }
+
+      .icon-text-btn:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+      }
+
+      .photo-mat {
+        background-color: var(--bg-mat);
+        border: 1px solid var(--border-hairline);
+        border-radius: 8px;
+        height: min(54vh, 480px);
+        min-height: 260px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        overflow: hidden;
+      }
+
+      .photo-mat img {
+        max-width: 100%;
+        max-height: 100%;
+        width: auto;
+        height: auto;
+        object-fit: contain;
+        border-radius: 4px;
+        display: block;
+      }
+
+      .caption-area {
+        margin-top: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .caption-field-label {
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: var(--ink-muted);
+      }
+
+      .photo-title-input {
+        width: 100%;
+        font-family: var(--font-serif);
+        font-size: 1.5rem;
+        font-weight: 700;
+        line-height: 1.35;
+        color: var(--ink-primary);
+        background: transparent;
+        border: 1px solid transparent;
+        border-bottom-color: var(--border-hairline);
+        border-radius: 6px 6px 0 0;
+        padding: 8px 10px;
+        margin: 0 -10px;
+        transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+      }
+
+      .photo-title-input::placeholder {
+        color: #a1a1aa;
+        font-weight: 500;
+      }
+
+      .photo-title-input:hover {
+        background-color: var(--bg-mat);
+      }
+
+      .photo-title-input:focus {
+        background-color: var(--bg-surface);
+        border-color: var(--accent);
+        border-radius: 6px;
+        outline: none;
+      }
+
+      .photo-desc-input {
+        width: 100%;
+        font-size: 0.95rem;
+        line-height: 1.65;
+        color: var(--ink-secondary);
+        background: transparent;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        padding: 8px 10px;
+        margin: 0 -10px;
+        resize: vertical;
+        min-height: 76px;
+        transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+      }
+
+      .photo-desc-input::placeholder {
+        color: #a1a1aa;
+      }
+
+      .photo-desc-input:hover {
+        background-color: var(--bg-mat);
+      }
+
+      .photo-desc-input:focus {
+        background-color: var(--bg-surface);
+        border-color: var(--accent);
+        outline: none;
+      }
+
+      /* Cover & Closing Page Views */
+      .cover-sheet-body {
+        min-height: min(56vh, 520px);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 40px 28px;
+        background-color: var(--bg-mat);
+        border: 1px solid var(--border-hairline);
+        border-radius: 8px;
+        gap: 20px;
+      }
+
+      .cover-kicker {
+        font-family: var(--font-mono);
+        font-size: 0.78rem;
+        letter-spacing: 0.14em;
+        color: var(--ink-muted);
+      }
+
+      .cover-title-input {
+        width: 100%;
+        max-width: 760px;
+        font-family: var(--font-serif);
+        font-size: clamp(2rem, 4.2vw, 3.25rem);
+        font-weight: 700;
+        line-height: 1.25;
+        letter-spacing: -0.02em;
+        text-align: center;
+        color: var(--ink-primary);
+        background: transparent;
+        border: 1px solid transparent;
+        border-bottom-color: var(--border-hairline);
+        border-radius: 8px 8px 0 0;
+        padding: 10px 14px;
+        transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+      }
+
+      .cover-title-input:hover {
+        background-color: rgba(255, 255, 255, 0.75);
+      }
+
+      .cover-title-input:focus {
+        background-color: var(--bg-surface);
+        border-color: var(--accent);
+        border-radius: 8px;
+        outline: none;
+      }
+
+      .cover-subtitle-input {
+        width: 100%;
+        max-width: 680px;
+        font-family: var(--font-serif);
+        font-size: clamp(1.15rem, 2.2vw, 1.55rem);
+        font-weight: 500;
+        line-height: 1.45;
+        text-align: center;
+        color: var(--ink-secondary);
+        background: transparent;
+        border: 1px solid transparent;
+        border-bottom-color: var(--border-hairline);
+        border-radius: 6px 6px 0 0;
+        padding: 8px 12px;
+        transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+      }
+
+      .cover-subtitle-input:hover {
+        background-color: rgba(255, 255, 255, 0.75);
+      }
+
+      .cover-subtitle-input:focus {
+        background-color: var(--bg-surface);
+        border-color: var(--accent);
+        border-radius: 6px;
+        outline: none;
+      }
+
+      .cover-meta-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 16px 28px;
+        margin-top: 18px;
+        padding-top: 22px;
+        border-top: 1px solid var(--border-hairline);
+        width: 100%;
+        max-width: 640px;
+      }
+
+      .cover-meta-field {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        flex: 1;
+        min-width: 180px;
+      }
+
+      .cover-meta-input {
+        width: 100%;
+        font-family: var(--font-sans);
+        font-size: 1.125rem;
+        font-weight: 600;
+        text-align: center;
+        color: var(--ink-primary);
+        background: transparent;
+        border: 1px solid transparent;
+        border-bottom-color: var(--border-hairline);
+        border-radius: 6px 6px 0 0;
+        padding: 6px 10px;
+        transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+      }
+
+      .cover-meta-input:hover {
+        background-color: rgba(255, 255, 255, 0.75);
+      }
+
+      .cover-meta-input:focus {
+        background-color: var(--bg-surface);
+        border-color: var(--accent);
+        border-radius: 6px;
+        outline: none;
+      }
+
+      .closing-sheet-body {
+        min-height: min(56vh, 520px);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 48px 32px;
+        background-color: var(--bg-mat);
+        border: 1px solid var(--border-hairline);
+        border-radius: 8px;
+        gap: 16px;
+      }
+
+      .closing-textarea {
+        width: 100%;
+        max-width: 660px;
+        font-family: var(--font-serif);
+        font-size: clamp(1.125rem, 2vw, 1.4rem);
+        line-height: 1.8;
+        text-align: center;
+        color: var(--ink-primary);
+        background: transparent;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        padding: 16px;
+        resize: vertical;
+        min-height: 180px;
+        transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+      }
+
+      .closing-textarea:hover {
+        background-color: rgba(255, 255, 255, 0.75);
+      }
+
+      .closing-textarea:focus {
+        background-color: var(--bg-surface);
+        border-color: var(--accent);
+        outline: none;
+      }
+
+      .thumb-special {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background-color: var(--bg-mat);
+        color: var(--ink-primary);
+        font-family: var(--font-serif);
+        font-size: 0.78rem;
+        font-weight: 700;
+        gap: 3px;
+      }
+
+      .thumb-special span.thumb-sub {
+        font-family: var(--font-mono);
+        font-size: 0.65rem;
+        font-weight: 400;
+        color: var(--ink-muted);
+      }
+
+      .overview-special-thumb {
+        padding: 16px;
+        text-align: center;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .overview-special-label {
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        color: var(--ink-muted);
+      }
+
+      .overview-special-heading {
+        font-family: var(--font-serif);
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: var(--ink-primary);
+        margin: 0;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      /* Album Color Mood Themes (Preview & Overview Cards) */
+      #pageSheet,
+      .overview-grid {
+        --sheet-bg: #ffffff;
+        --sheet-card: #ffffff;
+        --sheet-mat: #fafaf9;
+        --sheet-border: #e4e4e7;
+        --sheet-ink: #111113;
+        --sheet-ink-sub: #52525b;
+        --sheet-ink-muted: #71717a;
+        --sheet-placeholder: #a1a1aa;
+        --sheet-hover: rgba(17, 17, 19, 0.04);
+        --sheet-focus: #ffffff;
+        --sheet-divider: #e4e4e7;
+      }
+
+      #pageSheet[data-theme="beige"],
+      .overview-grid[data-theme="beige"] {
+        --sheet-bg: #f6efe4;
+        --sheet-card: #fbf7f0;
+        --sheet-mat: #efe6d8;
+        --sheet-border: #dfd3c1;
+        --sheet-ink: #2e241c;
+        --sheet-ink-sub: #5c4d3f;
+        --sheet-ink-muted: #7d6d5e;
+        --sheet-placeholder: #a29384;
+        --sheet-hover: rgba(46, 36, 28, 0.05);
+        --sheet-focus: #fbf7f0;
+        --sheet-divider: #dfd3c1;
+      }
+
+      #pageSheet[data-theme="navy"],
+      .overview-grid[data-theme="navy"] {
+        --sheet-bg: #142136;
+        --sheet-card: #192944;
+        --sheet-mat: #0f1a2c;
+        --sheet-border: #283a57;
+        --sheet-ink: #f4f7fb;
+        --sheet-ink-sub: #cbd5e1;
+        --sheet-ink-muted: #94a3b8;
+        --sheet-placeholder: #64748b;
+        --sheet-hover: rgba(255, 255, 255, 0.06);
+        --sheet-focus: #1a2b47;
+        --sheet-divider: #283a57;
+      }
+
+      #pageSheet[data-theme="sage"],
+      .overview-grid[data-theme="sage"] {
+        --sheet-bg: #edf2ec;
+        --sheet-card: #f6faf5;
+        --sheet-mat: #e2eae1;
+        --sheet-border: #c9d6c8;
+        --sheet-ink: #1b2a1e;
+        --sheet-ink-sub: #435747;
+        --sheet-ink-muted: #657968;
+        --sheet-placeholder: #8ca08f;
+        --sheet-hover: rgba(27, 42, 30, 0.05);
+        --sheet-focus: #f6faf5;
+        --sheet-divider: #c9d6c8;
+      }
+
+      #pageSheet[data-theme="blush"],
+      .overview-grid[data-theme="blush"] {
+        --sheet-bg: #f8efef;
+        --sheet-card: #fdf8f8;
+        --sheet-mat: #f0e3e3;
+        --sheet-border: #e1cece;
+        --sheet-ink: #2f1f21;
+        --sheet-ink-sub: #634c4f;
+        --sheet-ink-muted: #836d70;
+        --sheet-placeholder: #ab9598;
+        --sheet-hover: rgba(47, 31, 33, 0.05);
+        --sheet-focus: #fdf8f8;
+        --sheet-divider: #e1cece;
+      }
+
+      #pageSheet[data-theme="charcoal"],
+      .overview-grid[data-theme="charcoal"] {
+        --sheet-bg: #1b1c20;
+        --sheet-card: #23252b;
+        --sheet-mat: #131417;
+        --sheet-border: #30323a;
+        --sheet-ink: #f4f4f5;
+        --sheet-ink-sub: #d4d4d8;
+        --sheet-ink-muted: #9ca3af;
+        --sheet-placeholder: #6b7280;
+        --sheet-hover: rgba(255, 255, 255, 0.06);
+        --sheet-focus: #24262c;
+        --sheet-divider: #30323a;
+      }
+
+      #pageSheet {
+        background: var(--sheet-bg);
+        border-color: var(--sheet-border);
+        color: var(--sheet-ink);
+        transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out), border-color 180ms var(--ease-out), opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
+      }
+
+      #pageSheet .page-sheet-header {
+        border-bottom-color: var(--sheet-divider);
+      }
+
+      #pageSheet .page-counter,
+      #pageSheet .caption-field-label,
+      #pageSheet .cover-kicker {
+        color: var(--sheet-ink-muted);
+      }
+
+      #pageSheet .icon-text-btn {
+        color: var(--sheet-ink-sub);
+      }
+
+      #pageSheet .icon-text-btn:hover:not(:disabled) {
+        background-color: var(--sheet-hover);
+        color: var(--sheet-ink);
+      }
+
+      #pageSheet .photo-mat,
+      #pageSheet .cover-sheet-body,
+      #pageSheet .closing-sheet-body {
+        background-color: var(--sheet-mat);
+        border-color: var(--sheet-border);
+      }
+
+      #pageSheet .cover-meta-row {
+        border-top-color: var(--sheet-divider);
+      }
+
+      #pageSheet .photo-title-input,
+      #pageSheet .cover-title-input,
+      #pageSheet .cover-meta-input,
+      #pageSheet .closing-textarea {
+        color: var(--sheet-ink);
+      }
+
+      #pageSheet .photo-desc-input,
+      #pageSheet .cover-subtitle-input {
+        color: var(--sheet-ink-sub);
+      }
+
+      #pageSheet .photo-title-input,
+      #pageSheet .cover-title-input,
+      #pageSheet .cover-subtitle-input,
+      #pageSheet .cover-meta-input {
+        border-bottom-color: var(--sheet-divider);
+      }
+
+      #pageSheet .photo-title-input::placeholder,
+      #pageSheet .photo-desc-input::placeholder,
+      #pageSheet .cover-title-input::placeholder,
+      #pageSheet .cover-subtitle-input::placeholder,
+      #pageSheet .cover-meta-input::placeholder,
+      #pageSheet .closing-textarea::placeholder {
+        color: var(--sheet-placeholder);
+      }
+
+      #pageSheet .photo-title-input:hover,
+      #pageSheet .photo-desc-input:hover,
+      #pageSheet .cover-title-input:hover,
+      #pageSheet .cover-subtitle-input:hover,
+      #pageSheet .cover-meta-input:hover,
+      #pageSheet .closing-textarea:hover {
+        background-color: var(--sheet-hover);
+      }
+
+      #pageSheet .photo-title-input:focus,
+      #pageSheet .photo-desc-input:focus,
+      #pageSheet .cover-title-input:focus,
+      #pageSheet .cover-subtitle-input:focus,
+      #pageSheet .cover-meta-input:focus,
+      #pageSheet .closing-textarea:focus {
+        background-color: var(--sheet-focus);
+      }
+
+      /* Album Font Families (Preview, Overview Cards, Print) */
+      #pageSheet,
+      .overview-grid,
+      .print-pages {
+        --album-font-title: var(--font-serif);
+        --album-font-body: var(--font-serif);
+      }
+
+      #pageSheet[data-font="gothic"],
+      .overview-grid[data-font="gothic"],
+      .print-pages[data-font="gothic"] {
+        --album-font-title: "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        --album-font-body: "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      #pageSheet[data-font="myeongjo"],
+      .overview-grid[data-font="myeongjo"],
+      .print-pages[data-font="myeongjo"] {
+        --album-font-title: "Noto Serif KR", Georgia, serif;
+        --album-font-body: "Noto Serif KR", Georgia, serif;
+      }
+
+      #pageSheet[data-font="handwriting"],
+      .overview-grid[data-font="handwriting"],
+      .print-pages[data-font="handwriting"] {
+        --album-font-title: "Gaegu", "Noto Sans KR", cursive, sans-serif;
+        --album-font-body: "Gaegu", "Noto Sans KR", cursive, sans-serif;
+      }
+
+      #pageSheet[data-font="batang"],
+      .overview-grid[data-font="batang"],
+      .print-pages[data-font="batang"] {
+        --album-font-title: "Gowun Batang", "Noto Serif KR", Georgia, serif;
+        --album-font-body: "Gowun Batang", "Noto Serif KR", Georgia, serif;
+      }
+
+      #pageSheet[data-font="dodum"],
+      .overview-grid[data-font="dodum"],
+      .print-pages[data-font="dodum"] {
+        --album-font-title: "Gowun Dodum", "Noto Sans KR", sans-serif;
+        --album-font-body: "Gowun Dodum", "Noto Sans KR", sans-serif;
+      }
+
+      #pageSheet[data-font="pen"],
+      .overview-grid[data-font="pen"],
+      .print-pages[data-font="pen"] {
+        --album-font-title: "Nanum Pen Script", "Gaegu", cursive, sans-serif;
+        --album-font-body: "Nanum Pen Script", "Gaegu", cursive, sans-serif;
+      }
+
+      #pageSheet .photo-title-input,
+      #pageSheet .cover-title-input,
+      #pageSheet .cover-subtitle-input,
+      #pageSheet .cover-meta-input,
+      .overview-grid .overview-card-title,
+      .overview-grid .overview-special-heading {
+        font-family: var(--album-font-title);
+      }
+
+      #pageSheet .photo-desc-input,
+      #pageSheet .closing-textarea,
+      .overview-grid .overview-card-desc {
+        font-family: var(--album-font-body);
+      }
+
+      #pageSheet[data-font="handwriting"] .photo-desc-input,
+      #pageSheet[data-font="handwriting"] .closing-textarea {
+        font-size: 1.15rem;
+      }
+
+      #pageSheet[data-font="handwriting"] .photo-title-input {
+        font-size: 1.75rem;
+      }
+
+      #pageSheet[data-font="pen"] .photo-desc-input,
+      #pageSheet[data-font="pen"] .closing-textarea {
+        font-size: 1.25rem;
+      }
+
+      #pageSheet[data-font="pen"] .photo-title-input {
+        font-size: 1.9rem;
+      }
+
+      .print-pages .print-cover-title,
+      .print-pages .print-cover-subtitle,
+      .print-pages .print-page-caption h2 {
+        font-family: var(--album-font-title);
+      }
+
+      .print-pages .print-page-caption p,
+      .print-pages .print-closing-text {
+        font-family: var(--album-font-body);
+      }
+
+      /* Album Style Templates (Preview & Overview Cards) */
+      .photo-page-view {
+        display: block;
+      }
+
+      /* 1. Polaroid Template */
+      #pageSheet[data-style="polaroid"] .photo-page-view {
+        max-width: 600px;
+        margin: 0 auto;
+        background-color: var(--sheet-card);
+        border: 1px solid var(--sheet-border);
+        border-radius: 4px;
+        padding: 22px 22px 30px;
+        box-shadow: 0 12px 28px -12px rgba(17, 17, 19, 0.14);
+      }
+
+      #pageSheet[data-style="polaroid"] .photo-mat {
+        height: min(46vh, 410px);
+        padding: 0;
+        border-radius: 2px;
+        border: 1px solid var(--sheet-border);
+      }
+
+      #pageSheet[data-style="polaroid"] .photo-mat img {
+        border-radius: 0;
+      }
+
+      #pageSheet[data-style="polaroid"] .caption-area {
+        margin-top: 22px;
+        text-align: center;
+      }
+
+      #pageSheet[data-style="polaroid"] .caption-field-label {
+        text-align: center;
+      }
+
+      #pageSheet[data-style="polaroid"] .photo-title-input,
+      #pageSheet[data-style="polaroid"] .photo-desc-input {
+        text-align: center;
+      }
+
+      #pageSheet[data-style="polaroid"] .cover-sheet-body,
+      #pageSheet[data-style="polaroid"] .closing-sheet-body {
+        max-width: 660px;
+        margin: 0 auto;
+        background-color: var(--sheet-card);
+        border-radius: 4px;
+        box-shadow: 0 12px 28px -12px rgba(17, 17, 19, 0.14);
+      }
+
+      .overview-grid[data-style="polaroid"] .overview-card {
+        background-color: var(--sheet-card);
+        border-radius: 4px;
+        padding: 12px 12px 18px;
+      }
+
+      .overview-grid[data-style="polaroid"] .overview-thumb {
+        border-radius: 2px;
+      }
+
+      .overview-grid[data-style="polaroid"] .overview-card-title,
+      .overview-grid[data-style="polaroid"] .overview-card-desc {
+        text-align: center;
+      }
+
+      /* 2. Magazine Editorial Template */
+      #pageSheet[data-style="magazine"] .photo-page-view {
+        display: grid;
+        grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr);
+        gap: 32px;
+        align-items: center;
+      }
+
+      #pageSheet[data-style="magazine"] .photo-mat {
+        border-radius: 2px;
+        padding: 12px;
+        height: min(56vh, 500px);
+      }
+
+      #pageSheet[data-style="magazine"] .photo-mat img {
+        border-radius: 0;
+      }
+
+      #pageSheet[data-style="magazine"] .caption-area {
+        margin-top: 0;
+        padding-top: 20px;
+        border-top: 3px solid var(--sheet-ink);
+      }
+
+      #pageSheet[data-style="magazine"] .photo-title-input {
+        font-size: 1.7rem;
+        line-height: 1.3;
+      }
+
+      #pageSheet[data-style="magazine"] .cover-sheet-body {
+        align-items: flex-start;
+        text-align: left;
+        padding: 48px 44px;
+        border-radius: 2px;
+        border-left: 4px solid var(--sheet-ink);
+      }
+
+      #pageSheet[data-style="magazine"] .cover-title-input,
+      #pageSheet[data-style="magazine"] .cover-subtitle-input,
+      #pageSheet[data-style="magazine"] .cover-meta-input {
+        text-align: left;
+      }
+
+      #pageSheet[data-style="magazine"] .cover-meta-row {
+        justify-content: flex-start;
+        max-width: 100%;
+      }
+
+      #pageSheet[data-style="magazine"] .cover-meta-field {
+        align-items: flex-start;
+      }
+
+      #pageSheet[data-style="magazine"] .closing-sheet-body {
+        align-items: flex-start;
+        text-align: left;
+        padding: 48px 44px;
+        border-radius: 2px;
+        border-left: 4px solid var(--sheet-ink);
+      }
+
+      #pageSheet[data-style="magazine"] .closing-textarea {
+        text-align: left;
+        padding-left: 0;
+      }
+
+      .overview-grid[data-style="magazine"] .overview-card {
+        border-radius: 4px;
+        border-top: 3px solid var(--sheet-ink);
+      }
+
+      .overview-grid[data-style="magazine"] .overview-thumb {
+        border-radius: 2px;
+      }
+
+      /* 3. Gallery Frame (Passe-partout) Template */
+      #pageSheet[data-style="gallery"] .photo-mat {
+        padding: 28px;
+        border-radius: 2px;
+        border: 2px solid var(--sheet-ink);
+        outline: 1px solid var(--sheet-border);
+        outline-offset: 6px;
+        margin: 6px 6px 0;
+      }
+
+      #pageSheet[data-style="gallery"] .photo-mat img {
+        border-radius: 0;
+        border: 1px solid var(--sheet-border);
+      }
+
+      #pageSheet[data-style="gallery"] .caption-area {
+        max-width: 560px;
+        margin: 28px auto 0;
+        padding: 16px 24px;
+        border-top: 1px solid var(--sheet-divider);
+        border-bottom: 1px solid var(--sheet-divider);
+        text-align: center;
+      }
+
+      #pageSheet[data-style="gallery"] .caption-field-label,
+      #pageSheet[data-style="gallery"] .photo-title-input,
+      #pageSheet[data-style="gallery"] .photo-desc-input {
+        text-align: center;
+      }
+
+      #pageSheet[data-style="gallery"] .cover-sheet-body,
+      #pageSheet[data-style="gallery"] .closing-sheet-body {
+        border-radius: 2px;
+        border: 2px solid var(--sheet-ink);
+        outline: 1px solid var(--sheet-border);
+        outline-offset: -12px;
+      }
+
+      .overview-grid[data-style="gallery"] .overview-card {
+        border-radius: 4px;
+        box-shadow: inset 0 0 0 4px var(--sheet-bg), inset 0 0 0 5px var(--sheet-border);
+      }
+
+      .overview-grid[data-style="gallery"] .overview-thumb {
+        border-radius: 2px;
+        border: 1px solid var(--sheet-ink);
+        padding: 6px;
+      }
+
+      .overview-grid[data-style="gallery"] .overview-card-title,
+      .overview-grid[data-style="gallery"] .overview-card-desc {
+        text-align: center;
+      }
+
+      /* Bottom Prev/Next Bar */
+      .pager-bar {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+      }
+
+      .pager-status {
+        font-family: var(--font-mono);
+        font-size: 0.875rem;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink-secondary);
+        min-width: 72px;
+        text-align: center;
+      }
+
+      /* Filmstrip */
+      .filmstrip-wrap {
+        width: 100%;
+        max-width: 920px;
+        margin-top: 8px;
+      }
+
+      .filmstrip {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        overflow-x: auto;
+        padding: 8px 4px 12px;
+        scrollbar-width: thin;
+      }
+
+      .thumb-item {
+        position: relative;
+        width: 76px;
+        height: 76px;
+        flex-shrink: 0;
+        border-radius: 8px;
+        border: 2px solid transparent;
+        background: var(--bg-surface);
+        padding: 3px;
+        cursor: pointer;
+        overflow: hidden;
+        transition: border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+      }
+
+      .thumb-item:hover {
+        transform: translateY(-2px);
+        border-color: var(--border-strong);
+      }
+
+      .thumb-item.is-active {
+        border-color: var(--accent);
+      }
+
+      .thumb-item img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border-radius: 5px;
+        display: block;
+      }
+
+      .thumb-index {
+        position: absolute;
+        left: 6px;
+        bottom: 6px;
+        background: rgba(17, 17, 19, 0.72);
+        color: #ffffff;
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
+        font-variant-numeric: tabular-nums;
+        padding: 1px 5px;
+        border-radius: 4px;
+        line-height: 1.3;
+      }
+
+      .thumb-add-btn {
+        width: 76px;
+        height: 76px;
+        flex-shrink: 0;
+        border-radius: 8px;
+        border: 1.5px dashed var(--border-strong);
+        background: var(--bg-surface);
+        color: var(--ink-secondary);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        font-size: 0.75rem;
+        cursor: pointer;
+        transition: border-color 150ms var(--ease-out), color 150ms var(--ease-out);
+      }
+
+      .thumb-add-btn:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      /* Overview Grid Mode */
+      .overview-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 20px;
+      }
+
+      .overview-card {
+        background: var(--sheet-bg);
+        border: 1px solid var(--sheet-border);
+        border-radius: 12px;
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        cursor: pointer;
+        transition: border-color 160ms var(--ease-out), transform 160ms var(--ease-out), background-color 180ms var(--ease-out);
+      }
+
+      .overview-card:hover {
+        border-color: var(--border-strong);
+        transform: translateY(-2px);
+      }
+
+      .overview-card.is-active {
+        border-color: var(--accent);
+      }
+
+      .overview-thumb {
+        aspect-ratio: 4 / 3;
+        background: var(--sheet-mat);
+        border-radius: 8px;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .overview-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .overview-card-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 0.78rem;
+        color: var(--sheet-ink-muted);
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .overview-card-title {
+        font-family: var(--font-serif);
+        font-size: 1rem;
+        font-weight: 600;
+        color: var(--sheet-ink);
+        margin: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .overview-card-desc {
+        font-size: 0.8125rem;
+        color: var(--sheet-ink-sub);
+        margin: 0;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        min-height: 2.4em;
+      }
+
+      .overview-special-label {
+        color: var(--sheet-ink-muted);
+      }
+
+      .overview-special-heading {
+        color: var(--sheet-ink);
+      }
+
+      /* Global Drag Overlay */
+      .drag-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        background: rgba(247, 247, 246, 0.88);
+        backdrop-filter: blur(4px);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+
+      .drag-overlay.is-visible {
+        display: flex;
+      }
+
+      .drag-overlay-box {
+        border: 2px dashed var(--accent);
+        background: var(--bg-surface);
+        border-radius: 16px;
+        padding: 48px 64px;
+        text-align: center;
+        box-shadow: var(--shadow-page);
+      }
+
+      /* Toast / Feedback Banner */
+      .toast {
+        position: fixed;
+        bottom: 24px;
+        right: 24px;
+        z-index: 60;
+        background: var(--ink-primary);
+        color: #ffffff;
+        padding: 12px 18px;
+        border-radius: 8px;
+        font-size: 0.875rem;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.16);
+        opacity: 0;
+        transform: translateY(8px);
+        pointer-events: none;
+        transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+      }
+
+      .toast.is-visible {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      /* Confirm Modal */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 70;
+        background: rgba(17, 17, 19, 0.45);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+
+      .modal-backdrop.is-open {
+        display: flex;
+      }
+
+      .modal-card {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        border-radius: 12px;
+        padding: 24px;
+        max-width: 400px;
+        width: 100%;
+        box-shadow: var(--shadow-page);
+      }
+
+      .modal-title {
+        font-size: 1.05rem;
+        font-weight: 700;
+        margin: 0 0 8px;
+      }
+
+      .modal-text {
+        font-size: 0.875rem;
+        color: var(--ink-secondary);
+        margin: 0 0 20px;
+      }
+
+      .modal-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+      }
+
+      /* Print Fallback Styles */
+      .print-pages {
+        display: none;
+      }
+
+      @media print {
+        body {
+          background: #ffffff;
+        }
+        .topbar,
+        .main-container,
+        .drag-overlay,
+        .toast,
+        .modal-backdrop {
+          display: none !important;
+        }
+        .print-pages {
+          display: block !important;
+        }
+        .print-page {
+          page-break-after: always;
+          break-after: page;
+          height: 100vh;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          padding: 16mm 18mm;
+          box-sizing: border-box;
+        }
+        .print-page:last-child {
+          page-break-after: auto;
+        }
+        .print-page-top {
+          display: flex;
+          justify-content: space-between;
+          font-size: 10pt;
+          color: #71717a;
+          border-bottom: 0.5pt solid #e4e4e7;
+          padding-bottom: 6pt;
+        }
+        .print-page-photo {
+          flex: 1;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 14pt 0;
+          overflow: hidden;
+        }
+        .print-page-photo img {
+          max-width: 100%;
+          max-height: 100%;
+          object-fit: contain;
+        }
+        .print-page-caption {
+          text-align: center;
+        }
+        .print-page-caption h2 {
+          font-family: var(--font-serif);
+          font-size: 18pt;
+          margin: 0 0 6pt;
+        }
+        .print-page-caption p {
+          font-size: 11pt;
+          color: #52525b;
+          margin: 0;
+          white-space: pre-wrap;
+        }
+        .print-cover-page {
+          justify-content: center;
+          align-items: center;
+          text-align: center;
+          gap: 14pt;
+        }
+        .print-cover-title {
+          font-family: var(--font-serif);
+          font-size: 32pt;
+          font-weight: 700;
+          margin: 0;
+          color: #111113;
+        }
+        .print-cover-subtitle {
+          font-family: var(--font-serif);
+          font-size: 16pt;
+          margin: 0;
+          color: #52525b;
+        }
+        .print-cover-meta {
+          margin-top: 18pt;
+          font-size: 13pt;
+          font-weight: 600;
+          color: #111113;
+        }
+        .print-closing-text {
+          font-family: var(--font-serif);
+          font-size: 15pt;
+          line-height: 1.8;
+          color: #111113;
+          white-space: pre-wrap;
+          max-width: 80%;
+          margin: 0 auto;
+        }
+      }
+
+      /* Responsive */
+      @media (max-width: 900px) {
+        .empty-hero {
+          grid-template-columns: 1fr;
+          padding: 24px;
+        }
+        .album-stage {
+          grid-template-columns: 1fr;
+        }
+        .side-nav-btn {
+          display: none;
+        }
+        .page-sheet {
+          padding: 20px;
+        }
+        #pageSheet[data-style="magazine"] .photo-page-view {
+          grid-template-columns: 1fr;
+          gap: 20px;
+        }
+        .topbar-nav {
+          display: none;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <input id="fileInput" type="file" accept="image/*" multiple class="sr-only" />
+
+    <!-- Top Navigation Bar (3-zone contract) -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="#" class="brand" id="brandHomeLink">모노그래프</a>
+
+        <nav class="topbar-nav" aria-label="앨범 메뉴">
+          <button type="button" class="nav-link-btn" id="navAddPhotosBtn">사진 추가</button>
+          <button type="button" class="nav-link-btn is-active" id="navSingleViewBtn" disabled>한 장씩 보기</button>
+          <button type="button" class="nav-link-btn" id="navGridViewBtn" disabled>전체 모아보기</button>
+          <button type="button" class="nav-link-btn" id="navClearBtn" disabled>앨범 비우기</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button type="button" class="btn-primary btn-accent" id="exportPdfBtn" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span id="exportPdfBtnLabel">PDF로 저장</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-container">
+      <!-- Empty Upload State -->
+      <section id="emptyState" class="empty-stage" aria-label="사진 업로드">
+        <div class="empty-hero">
+          <div class="empty-copy">
+            <div class="empty-kicker">
+              <span>1쪽 1매 포토북</span>
+              <span aria-hidden="true">·</span>
+              <span>PDF 내보내기</span>
+            </div>
+            <h1 class="empty-title">한 쪽에 한 장씩 담는 나만의 사진 앨범</h1>
+            <p class="empty-desc">
+              여러 장의 사진을 한 번에 올리면 페이지마다 한 장의 사진이 차분하게 배치됩니다.
+              각 사진에 제목과 설명을 자유롭게 적고, 이전·다음 버튼으로 넘겨본 뒤 고화질 PDF 파일로 소장하세요.
+            </p>
+            <div>
+              <button type="button" class="btn-primary" id="heroUploadBtn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                  <circle cx="8.5" cy="8.5" r="1.5" />
+                  <polyline points="21 15 16 10 5 21" />
+                </svg>
+                <span>사진 여러 장 선택하기</span>
+              </button>
+            </div>
+            <div class="empty-features">
+              <span>드래그 앤 드롭 지원</span>
+              <span aria-hidden="true">·</span>
+              <span>사진별 제목 및 설명 편집</span>
+              <span aria-hidden="true">·</span>
+              <span>가로·세로 A4 PDF 저장</span>
+            </div>
+          </div>
+
+          <div
+            id="dropzoneBox"
+            class="dropzone-box"
+            role="button"
+            tabindex="0"
+            aria-label="사진 파일을 끌어다 놓거나 클릭하여 업로드"
+          >
+            <div class="dropzone-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+            </div>
+            <p class="dropzone-title">사진을 여기에 끌어다 놓으세요</p>
+            <p class="dropzone-sub">JPG, PNG, WEBP 등 여러 장을 한 번에 올릴 수 있습니다</p>
+            <span class="btn-secondary" style="pointer-events: none;">파일 찾아보기</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Active Album Workspace -->
+      <section id="workspaceState" style="display: none;" aria-label="앨범 편집 작업 공간">
+        <!-- Workspace Bar -->
+        <div class="workspace-bar">
+          <div class="album-title-wrap">
+            <label for="albumTitleInput" class="sr-only">앨범 제목</label>
+            <input
+              id="albumTitleInput"
+              type="text"
+              class="album-title-input"
+              value="나의 사진 앨범"
+              placeholder="앨범 제목을 입력하세요"
+              maxlength="60"
+            />
+            <span id="albumCountMeta" class="album-meta">총 0장</span>
+          </div>
+
+          <div class="workspace-controls">
+            <div class="control-group">
+              <span class="control-label">글꼴</span>
+              <div class="segmented" role="group" aria-label="앨범 글꼴">
+                <button type="button" class="segmented-btn" id="fontGothicBtn">고딕</button>
+                <button type="button" class="segmented-btn is-active" id="fontMyeongjoBtn">명조</button>
+                <button type="button" class="segmented-btn" id="fontHandwritingBtn">손글씨</button>
+                <button type="button" class="segmented-btn" id="fontBatangBtn">고운바탕</button>
+                <button type="button" class="segmented-btn" id="fontDodumBtn">고운돋움</button>
+                <button type="button" class="segmented-btn" id="fontPenBtn">나눔손글씨</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <span class="control-label">색상</span>
+              <div class="segmented" role="group" aria-label="앨범 색 분위기">
+                <button type="button" class="segmented-btn is-active" id="themeWhiteBtn">
+                  <span class="theme-swatch" style="background: #ffffff;" aria-hidden="true"></span>
+                  <span>흰색(깔끔)</span>
+                </button>
+                <button type="button" class="segmented-btn" id="themeBeigeBtn">
+                  <span class="theme-swatch" style="background: #f6efe4;" aria-hidden="true"></span>
+                  <span>베이지(따뜻한 종이)</span>
+                </button>
+                <button type="button" class="segmented-btn" id="themeNavyBtn">
+                  <span class="theme-swatch" style="background: #142136;" aria-hidden="true"></span>
+                  <span>네이비(차분함)</span>
+                </button>
+                <button type="button" class="segmented-btn" id="themeSageBtn">
+                  <span class="theme-swatch" style="background: #edf2ec;" aria-hidden="true"></span>
+                  <span>세이지(그린)</span>
+                </button>
+                <button type="button" class="segmented-btn" id="themeBlushBtn">
+                  <span class="theme-swatch" style="background: #f8efef;" aria-hidden="true"></span>
+                  <span>로즈(소프트)</span>
+                </button>
+                <button type="button" class="segmented-btn" id="themeCharcoalBtn">
+                  <span class="theme-swatch" style="background: #1b1c20;" aria-hidden="true"></span>
+                  <span>차콜(다크)</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <span class="control-label">스타일</span>
+              <div class="segmented" role="group" aria-label="앨범 스타일 템플릿">
+                <button type="button" class="segmented-btn is-active" id="styleClassicBtn">미니멀(기본)</button>
+                <button type="button" class="segmented-btn" id="stylePolaroidBtn">폴라로이드</button>
+                <button type="button" class="segmented-btn" id="styleMagazineBtn">매거진</button>
+                <button type="button" class="segmented-btn" id="styleGalleryBtn">갤러리 액자</button>
+              </div>
+            </div>
+
+            <div class="segmented" role="group" aria-label="PDF 용지 방향">
+              <button type="button" class="segmented-btn is-active" id="orientLandscapeBtn">가로형 A4</button>
+              <button type="button" class="segmented-btn" id="orientPortraitBtn">세로형 A4</button>
+            </div>
+
+            <button type="button" class="btn-secondary" id="exportPngBtn">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span id="exportPngBtnLabel">PNG로 저장</span>
+            </button>
+
+            <button type="button" class="btn-secondary" id="workspaceAddBtn">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+              <span>사진 추가</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Single-Page View -->
+        <div id="singleViewPane" class="spread-wrapper">
+          <div class="album-stage">
+            <button type="button" class="side-nav-btn" id="sidePrevBtn" aria-label="이전 사진">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </button>
+
+            <article id="pageSheet" class="page-sheet" aria-live="polite">
+              <div class="page-sheet-header">
+                <span id="pageCounter" class="page-counter">01 / 01</span>
+                <div class="page-sheet-actions" id="photoSheetActions">
+                  <button type="button" class="icon-text-btn" id="moveLeftBtn" title="앞 페이지로 이동">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="15 18 9 12 15 6" />
+                    </svg>
+                    <span>앞으로</span>
+                  </button>
+                  <button type="button" class="icon-text-btn" id="moveRightBtn" title="뒤 페이지로 이동">
+                    <span>뒤로</span>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="9 18 15 12 9 6" />
+                    </svg>
+                  </button>
+                  <button type="button" class="icon-text-btn is-danger" id="deletePhotoBtn" title="현재 사진 삭제">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="3 6 5 6 21 6" />
+                      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                      <path d="M10 11v6" />
+                      <path d="M14 11v6" />
+                    </svg>
+                    <span>삭제</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Cover Page (Page 0) -->
+              <div id="coverPageView" class="cover-sheet-body" style="display: none;">
+                <span class="cover-kicker">ALBUM COVER</span>
+                <label for="coverTitleInput" class="sr-only">표지 제목</label>
+                <input
+                  id="coverTitleInput"
+                  type="text"
+                  class="cover-title-input"
+                  value="나의 사진 앨범"
+                  placeholder="앨범 제목을 입력하세요"
+                  maxlength="60"
+                />
+                <label for="coverSubtitleInput" class="sr-only">표지 부제</label>
+                <input
+                  id="coverSubtitleInput"
+                  type="text"
+                  class="cover-subtitle-input"
+                  placeholder="부제를 입력하세요"
+                  maxlength="100"
+                />
+                <div class="cover-meta-row">
+                  <div class="cover-meta-field">
+                    <label for="coverAuthorInput" class="caption-field-label">이름</label>
+                    <input
+                      id="coverAuthorInput"
+                      type="text"
+                      class="cover-meta-input"
+                      placeholder="이름을 입력하세요"
+                      maxlength="40"
+                    />
+                  </div>
+                  <div class="cover-meta-field">
+                    <label for="coverDateInput" class="caption-field-label">날짜</label>
+                    <input
+                      id="coverDateInput"
+                      type="text"
+                      class="cover-meta-input"
+                      placeholder="날짜를 입력하세요 (예: 2026. 11. 26)"
+                      maxlength="40"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Photo Page (Pages 1..N) -->
+              <div id="photoPageView" class="photo-page-view">
+                <div class="photo-mat">
+                  <img id="currentPhotoImg" src="" alt="현재 앨범 사진" />
+                </div>
+
+                <div class="caption-area">
+                  <label for="photoTitleInput" class="caption-field-label">제목</label>
+                  <input
+                    id="photoTitleInput"
+                    type="text"
+                    class="photo-title-input"
+                    placeholder="이 사진의 제목을 입력하세요"
+                    maxlength="80"
+                  />
+
+                  <label for="photoDescInput" class="caption-field-label" style="margin-top: 6px;">설명</label>
+                  <textarea
+                    id="photoDescInput"
+                    class="photo-desc-input"
+                    placeholder="사진에 담긴 기억이나 장소, 날짜 등의 설명을 적어보세요"
+                    rows="3"
+                  ></textarea>
+                </div>
+              </div>
+
+              <!-- Closing Page (Last Page) -->
+              <div id="closingPageView" class="closing-sheet-body" style="display: none;">
+                <span class="cover-kicker">CLOSING NOTE</span>
+                <label for="closingMessageInput" class="caption-field-label">마무리 문구</label>
+                <textarea
+                  id="closingMessageInput"
+                  class="closing-textarea"
+                  placeholder="앨범의 마지막을 장식할 마무리 문구를 적어보세요"
+                  rows="5"
+                ></textarea>
+              </div>
+            </article>
+
+            <button type="button" class="side-nav-btn" id="sideNextBtn" aria-label="다음 사진">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Previous / Next Controls -->
+          <div class="pager-bar">
+            <button type="button" class="btn-secondary" id="prevBtn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+              <span>이전</span>
+            </button>
+            <span id="pagerStatus" class="pager-status">1 / 1</span>
+            <button type="button" class="btn-secondary" id="nextBtn">
+              <span>다음</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Thumbnail Filmstrip -->
+          <div class="filmstrip-wrap">
+            <div id="filmstrip" class="filmstrip" role="list" aria-label="사진 페이지 목록"></div>
+          </div>
+        </div>
+
+        <!-- Overview Grid View -->
+        <div id="gridViewPane" style="display: none;">
+          <div id="overviewGrid" class="overview-grid"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Full-Window Drag & Drop Overlay -->
+    <div id="dragOverlay" class="drag-overlay" aria-hidden="true">
+      <div class="drag-overlay-box">
+        <p style="font-family: var(--font-serif); font-size: 1.25rem; font-weight: 700; margin: 0 0 6px;">
+          여기에 사진을 놓아 앨범에 추가하세요
+        </p>
+        <p style="font-size: 0.875rem; color: var(--ink-secondary); margin: 0;">
+          여러 장의 이미지 파일을 동시에 올릴 수 있습니다
+        </p>
+      </div>
+    </div>
+
+    <!-- Clear Album Confirm Modal -->
+    <div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+      <div class="modal-card">
+        <h2 id="confirmModalTitle" class="modal-title">앨범을 모두 비울까요?</h2>
+        <p class="modal-text">올린 사진과 작성한 제목·설명이 모두 초기화됩니다.</p>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" id="confirmCancelBtn">취소</button>
+          <button type="button" class="btn-primary" id="confirmClearBtn" style="background-color: var(--danger);">비우기</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Print Container (fallback for browser print) -->
+    <div id="printPages" class="print-pages" aria-hidden="true"></div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        // Application State
+        const state = {
+          albumTitle: "나의 사진 앨범",
+          coverSubtitle: "",
+          coverAuthor: "",
+          coverDate: "",
+          closingMessage: "",
+          photos: [], // { id, src, name, title, description, width, height }
+          currentIndex: 0, // 0 = Cover, 1..photos.length = Photos, photos.length + 1 = Closing
+          viewMode: "single", // "single" | "grid"
+          albumFont: "myeongjo", // "gothic" | "myeongjo" | "handwriting" | "batang" | "dodum" | "pen"
+          albumTheme: "white", // "white" | "beige" | "navy" | "sage" | "blush" | "charcoal"
+          albumStyle: "classic", // "classic" | "polaroid" | "magazine" | "gallery"
+          pdfOrientation: "landscape", // "landscape" | "portrait"
+          isExporting: false,
+        };
+
+        const ALBUM_FONTS = {
+          gothic: {
+            family: '"Noto Sans KR", sans-serif',
+            scale: 1,
+            loadSpecs: ['700 40px "Noto Sans KR"', '500 24px "Noto Sans KR"', '400 24px "Noto Sans KR"'],
+          },
+          myeongjo: {
+            family: '"Noto Serif KR", Georgia, serif',
+            scale: 1,
+            loadSpecs: ['700 40px "Noto Serif KR"', '500 24px "Noto Serif KR"'],
+          },
+          handwriting: {
+            family: '"Gaegu", "Noto Sans KR", cursive, sans-serif',
+            scale: 1.18,
+            loadSpecs: ['700 40px "Gaegu"', '400 24px "Gaegu"'],
+          },
+          batang: {
+            family: '"Gowun Batang", "Noto Serif KR", Georgia, serif',
+            scale: 1,
+            loadSpecs: ['700 40px "Gowun Batang"', '400 24px "Gowun Batang"'],
+          },
+          dodum: {
+            family: '"Gowun Dodum", "Noto Sans KR", sans-serif',
+            scale: 1,
+            loadSpecs: ['400 40px "Gowun Dodum"', '400 24px "Gowun Dodum"'],
+          },
+          pen: {
+            family: '"Nanum Pen Script", "Gaegu", cursive, sans-serif',
+            scale: 1.24,
+            loadSpecs: ['400 40px "Nanum Pen Script"', '400 24px "Nanum Pen Script"'],
+          },
+        };
+
+        const ALBUM_THEMES = {
+          white: {
+            bg: "#FFFFFF",
+            card: "#FFFFFF",
+            mat: "#FAFAFA",
+            border: "#E4E4E7",
+            divider: "#E4E4E7",
+            rule: "#D4D4D8",
+            ink: "#111113",
+            inkSub: "#52525B",
+            inkMuted: "#71717A",
+          },
+          beige: {
+            bg: "#F6EFE4",
+            card: "#FBF7F0",
+            mat: "#EFE6D8",
+            border: "#DFD3C1",
+            divider: "#DFD3C1",
+            rule: "#C8B8A2",
+            ink: "#2E241C",
+            inkSub: "#5C4D3F",
+            inkMuted: "#7D6D5E",
+          },
+          navy: {
+            bg: "#142136",
+            card: "#192944",
+            mat: "#0F1A2C",
+            border: "#283A57",
+            divider: "#283A57",
+            rule: "#3B5278",
+            ink: "#F4F7FB",
+            inkSub: "#CBD5E1",
+            inkMuted: "#94A3B8",
+          },
+          sage: {
+            bg: "#EDF2EC",
+            card: "#F6FAF5",
+            mat: "#E2EAE1",
+            border: "#C9D6C8",
+            divider: "#C9D6C8",
+            rule: "#9FB3A1",
+            ink: "#1B2A1E",
+            inkSub: "#435747",
+            inkMuted: "#657968",
+          },
+          blush: {
+            bg: "#F8EFEF",
+            card: "#FDF8F8",
+            mat: "#F0E3E3",
+            border: "#E1CECE",
+            divider: "#E1CECE",
+            rule: "#CAAFAF",
+            ink: "#2F1F21",
+            inkSub: "#634C4F",
+            inkMuted: "#836D70",
+          },
+          charcoal: {
+            bg: "#1B1C20",
+            card: "#23252B",
+            mat: "#131417",
+            border: "#30323A",
+            divider: "#30323A",
+            rule: "#4B4E58",
+            ink: "#F4F4F5",
+            inkSub: "#D4D4D8",
+            inkMuted: "#9CA3AF",
+          },
+        };
+
+        // DOM References
+        const els = {
+          fileInput: document.getElementById("fileInput"),
+          emptyState: document.getElementById("emptyState"),
+          workspaceState: document.getElementById("workspaceState"),
+          dropzoneBox: document.getElementById("dropzoneBox"),
+          heroUploadBtn: document.getElementById("heroUploadBtn"),
+          navAddPhotosBtn: document.getElementById("navAddPhotosBtn"),
+          navSingleViewBtn: document.getElementById("navSingleViewBtn"),
+          navGridViewBtn: document.getElementById("navGridViewBtn"),
+          navClearBtn: document.getElementById("navClearBtn"),
+          workspaceAddBtn: document.getElementById("workspaceAddBtn"),
+          exportPngBtn: document.getElementById("exportPngBtn"),
+          exportPngBtnLabel: document.getElementById("exportPngBtnLabel"),
+          exportPdfBtn: document.getElementById("exportPdfBtn"),
+          exportPdfBtnLabel: document.getElementById("exportPdfBtnLabel"),
+          albumTitleInput: document.getElementById("albumTitleInput"),
+          albumCountMeta: document.getElementById("albumCountMeta"),
+          fontGothicBtn: document.getElementById("fontGothicBtn"),
+          fontMyeongjoBtn: document.getElementById("fontMyeongjoBtn"),
+          fontHandwritingBtn: document.getElementById("fontHandwritingBtn"),
+          fontBatangBtn: document.getElementById("fontBatangBtn"),
+          fontDodumBtn: document.getElementById("fontDodumBtn"),
+          fontPenBtn: document.getElementById("fontPenBtn"),
+          themeWhiteBtn: document.getElementById("themeWhiteBtn"),
+          themeBeigeBtn: document.getElementById("themeBeigeBtn"),
+          themeNavyBtn: document.getElementById("themeNavyBtn"),
+          themeSageBtn: document.getElementById("themeSageBtn"),
+          themeBlushBtn: document.getElementById("themeBlushBtn"),
+          themeCharcoalBtn: document.getElementById("themeCharcoalBtn"),
+          styleClassicBtn: document.getElementById("styleClassicBtn"),
+          stylePolaroidBtn: document.getElementById("stylePolaroidBtn"),
+          styleMagazineBtn: document.getElementById("styleMagazineBtn"),
+          styleGalleryBtn: document.getElementById("styleGalleryBtn"),
+          orientLandscapeBtn: document.getElementById("orientLandscapeBtn"),
+          orientPortraitBtn: document.getElementById("orientPortraitBtn"),
+          singleViewPane: document.getElementById("singleViewPane"),
+          gridViewPane: document.getElementById("gridViewPane"),
+          overviewGrid: document.getElementById("overviewGrid"),
+          pageSheet: document.getElementById("pageSheet"),
+          pageCounter: document.getElementById("pageCounter"),
+          photoSheetActions: document.getElementById("photoSheetActions"),
+          coverPageView: document.getElementById("coverPageView"),
+          coverTitleInput: document.getElementById("coverTitleInput"),
+          coverSubtitleInput: document.getElementById("coverSubtitleInput"),
+          coverAuthorInput: document.getElementById("coverAuthorInput"),
+          coverDateInput: document.getElementById("coverDateInput"),
+          photoPageView: document.getElementById("photoPageView"),
+          closingPageView: document.getElementById("closingPageView"),
+          closingMessageInput: document.getElementById("closingMessageInput"),
+          currentPhotoImg: document.getElementById("currentPhotoImg"),
+          photoTitleInput: document.getElementById("photoTitleInput"),
+          photoDescInput: document.getElementById("photoDescInput"),
+          sidePrevBtn: document.getElementById("sidePrevBtn"),
+          sideNextBtn: document.getElementById("sideNextBtn"),
+          prevBtn: document.getElementById("prevBtn"),
+          nextBtn: document.getElementById("nextBtn"),
+          pagerStatus: document.getElementById("pagerStatus"),
+          moveLeftBtn: document.getElementById("moveLeftBtn"),
+          moveRightBtn: document.getElementById("moveRightBtn"),
+          deletePhotoBtn: document.getElementById("deletePhotoBtn"),
+          filmstrip: document.getElementById("filmstrip"),
+          dragOverlay: document.getElementById("dragOverlay"),
+          confirmModal: document.getElementById("confirmModal"),
+          confirmCancelBtn: document.getElementById("confirmCancelBtn"),
+          confirmClearBtn: document.getElementById("confirmClearBtn"),
+          printPages: document.getElementById("printPages"),
+          toast: document.getElementById("toast"),
+          brandHomeLink: document.getElementById("brandHomeLink"),
+        };
+
+        function getTotalPages() {
+          return state.photos.length ? state.photos.length + 2 : 0;
+        }
+
+        function isCoverPage() {
+          return state.photos.length > 0 && state.currentIndex === 0;
+        }
+
+        function isClosingPage() {
+          return state.photos.length > 0 && state.currentIndex === state.photos.length + 1;
+        }
+
+        function getCurrentPhotoIndex() {
+          return state.currentIndex - 1;
+        }
+
+        let toastTimer = null;
+
+        function showToast(message) {
+          els.toast.textContent = message;
+          els.toast.classList.add("is-visible");
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => {
+            els.toast.classList.remove("is-visible");
+          }, 2600);
+        }
+
+        function pad2(n) {
+          return String(n).padStart(2, "0");
+        }
+
+        function createId() {
+          return "p_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+        }
+
+        function readImageFile(file) {
+          return new Promise((resolve, reject) => {
+            if (!file.type || !file.type.startsWith("image/")) {
+              reject(new Error("이미지 파일이 아닙니다."));
+              return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+              const dataUrl = reader.result;
+              const img = new Image();
+              img.onload = () => {
+                const baseName = file.name.replace(/\.[^/.]+$/, "");
+                resolve({
+                  id: createId(),
+                  src: dataUrl,
+                  name: file.name,
+                  title: baseName,
+                  description: "",
+                  width: img.naturalWidth,
+                  height: img.naturalHeight,
+                });
+              };
+              img.onerror = () => reject(new Error("이미지를 불러올 수 없습니다."));
+              img.src = dataUrl;
+            };
+            reader.onerror = () => reject(new Error("파일을 읽을 수 없습니다."));
+            reader.readAsDataURL(file);
+          });
+        }
+
+        async function handleFiles(fileList) {
+          const files = Array.from(fileList || []).filter((f) => f.type && f.type.startsWith("image/"));
+          if (!files.length) {
+            showToast("이미지 파일(JPG, PNG, WEBP 등)을 선택해 주세요.");
+            return;
+          }
+
+          const prevLength = state.photos.length;
+          const loaded = [];
+          for (const file of files) {
+            try {
+              const item = await readImageFile(file);
+              loaded.push(item);
+            } catch (err) {
+              console.warn(err);
+            }
+          }
+
+          if (!loaded.length) {
+            showToast("사진을 불러오는 데 실패했습니다.");
+            return;
+          }
+
+          state.photos.push(...loaded);
+          if (prevLength === 0) {
+            state.currentIndex = 0;
+          } else {
+            state.currentIndex = prevLength + 1;
+          }
+          render();
+          showToast(loaded.length + "장의 사진이 앨범에 추가되었습니다.");
+        }
+
+        function goToPage(index) {
+          if (!state.photos.length) return;
+          const total = getTotalPages();
+          const clamped = Math.max(0, Math.min(total - 1, index));
+          if (clamped === state.currentIndex && state.viewMode === "single") return;
+
+          state.currentIndex = clamped;
+          state.viewMode = "single";
+
+          els.pageSheet.classList.add("is-transitioning");
+          render();
+          requestAnimationFrame(() => {
+            setTimeout(() => {
+              els.pageSheet.classList.remove("is-transitioning");
+            }, 90);
+          });
+        }
+
+        function moveCurrentPhoto(delta) {
+          if (isCoverPage() || isClosingPage()) return;
+          const photoIdx = getCurrentPhotoIndex();
+          const target = photoIdx + delta;
+          if (target < 0 || target >= state.photos.length) return;
+          const [item] = state.photos.splice(photoIdx, 1);
+          state.photos.splice(target, 0, item);
+          state.currentIndex = target + 1;
+          render();
+        }
+
+        function deleteCurrentPhoto() {
+          if (!state.photos.length || isCoverPage() || isClosingPage()) return;
+          const photoIdx = getCurrentPhotoIndex();
+          state.photos.splice(photoIdx, 1);
+          if (!state.photos.length) {
+            state.currentIndex = 0;
+          } else if (photoIdx >= state.photos.length) {
+            state.currentIndex = state.photos.length;
+          }
+          render();
+          showToast("사진이 삭제되었습니다.");
+        }
+
+        function clearAllPhotos() {
+          state.photos = [];
+          state.currentIndex = 0;
+          state.viewMode = "single";
+          els.confirmModal.classList.remove("is-open");
+          render();
+          showToast("앨범이 초기화되었습니다.");
+        }
+
+        function renderFilmstrip() {
+          els.filmstrip.innerHTML = "";
+
+          // Cover tile
+          const coverBtn = document.createElement("button");
+          coverBtn.type = "button";
+          coverBtn.className = "thumb-item thumb-special" + (state.currentIndex === 0 ? " is-active" : "");
+          coverBtn.setAttribute("role", "listitem");
+          coverBtn.setAttribute("aria-label", "표지 페이지");
+          coverBtn.innerHTML = '<span>표지</span><span class="thumb-sub">1</span>';
+          coverBtn.addEventListener("click", () => goToPage(0));
+          els.filmstrip.appendChild(coverBtn);
+
+          state.photos.forEach((photo, idx) => {
+            const pageIdx = idx + 1;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "thumb-item" + (pageIdx === state.currentIndex ? " is-active" : "");
+            btn.setAttribute("role", "listitem");
+            btn.setAttribute("aria-label", `${pageIdx + 1}페이지 사진: ${photo.title || "제목 없음"}`);
+            btn.addEventListener("click", () => goToPage(pageIdx));
+
+            const img = document.createElement("img");
+            img.src = photo.src;
+            img.alt = photo.title || `사진 ${idx + 1}`;
+
+            const badge = document.createElement("span");
+            badge.className = "thumb-index";
+            badge.textContent = String(pageIdx + 1);
+
+            btn.appendChild(img);
+            btn.appendChild(badge);
+            els.filmstrip.appendChild(btn);
+          });
+
+          // Closing tile
+          const closingPageIdx = state.photos.length + 1;
+          const closingBtn = document.createElement("button");
+          closingBtn.type = "button";
+          closingBtn.className = "thumb-item thumb-special" + (state.currentIndex === closingPageIdx ? " is-active" : "");
+          closingBtn.setAttribute("role", "listitem");
+          closingBtn.setAttribute("aria-label", "마무리 페이지");
+          closingBtn.innerHTML = `<span>마무리</span><span class="thumb-sub">${closingPageIdx + 1}</span>`;
+          closingBtn.addEventListener("click", () => goToPage(closingPageIdx));
+          els.filmstrip.appendChild(closingBtn);
+
+          const addBtn = document.createElement("button");
+          addBtn.type = "button";
+          addBtn.className = "thumb-add-btn";
+          addBtn.setAttribute("aria-label", "사진 추가");
+          addBtn.innerHTML =
+            '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><span>추가</span>';
+          addBtn.addEventListener("click", triggerUpload);
+          els.filmstrip.appendChild(addBtn);
+
+          const activeThumb = els.filmstrip.querySelector(".thumb-item.is-active");
+          if (activeThumb) {
+            activeThumb.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+          }
+        }
+
+        function renderOverviewGrid() {
+          els.overviewGrid.innerHTML = "";
+          const totalPages = getTotalPages();
+
+          // Cover card
+          const coverCard = document.createElement("div");
+          coverCard.className = "overview-card" + (state.currentIndex === 0 ? " is-active" : "");
+          coverCard.tabIndex = 0;
+          coverCard.setAttribute("role", "button");
+          coverCard.setAttribute("aria-label", "표지 페이지 열기");
+          coverCard.addEventListener("click", () => goToPage(0));
+          coverCard.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              goToPage(0);
+            }
+          });
+          coverCard.innerHTML = `
+            <div class="overview-thumb overview-special-thumb">
+              <span class="overview-special-label">COVER</span>
+              <h4 class="overview-special-heading"></h4>
+            </div>
+            <div class="overview-card-meta">${pad2(1)} / ${pad2(totalPages)} · 표지</div>
+            <h3 class="overview-card-title"></h3>
+            <p class="overview-card-desc"></p>
+          `;
+          coverCard.querySelector(".overview-special-heading").textContent = state.albumTitle.trim() || "나의 사진 앨범";
+          coverCard.querySelector(".overview-card-title").textContent = state.albumTitle.trim() || "나의 사진 앨범";
+          coverCard.querySelector(".overview-card-desc").textContent =
+            [state.coverSubtitle.trim(), state.coverAuthor.trim(), state.coverDate.trim()].filter(Boolean).join(" · ") ||
+            "부제, 이름, 날짜를 입력할 수 있습니다.";
+          els.overviewGrid.appendChild(coverCard);
+
+          state.photos.forEach((photo, idx) => {
+            const pageIdx = idx + 1;
+            const card = document.createElement("div");
+            card.className = "overview-card" + (pageIdx === state.currentIndex ? " is-active" : "");
+            card.tabIndex = 0;
+            card.setAttribute("role", "button");
+            card.setAttribute("aria-label", `${pageIdx + 1}페이지 열기`);
+            card.addEventListener("click", () => goToPage(pageIdx));
+            card.addEventListener("keydown", (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                goToPage(pageIdx);
+              }
+            });
+
+            const thumb = document.createElement("div");
+            thumb.className = "overview-thumb";
+            const img = document.createElement("img");
+            img.src = photo.src;
+            img.alt = photo.title || `사진 ${idx + 1}`;
+            thumb.appendChild(img);
+
+            const meta = document.createElement("div");
+            meta.className = "overview-card-meta";
+            meta.textContent = `${pad2(pageIdx + 1)} / ${pad2(totalPages)}`;
+
+            const title = document.createElement("h3");
+            title.className = "overview-card-title";
+            title.textContent = photo.title.trim() || "제목 없음";
+
+            const desc = document.createElement("p");
+            desc.className = "overview-card-desc";
+            desc.textContent = photo.description.trim() || "설명이 아직 작성되지 않았습니다.";
+
+            card.appendChild(thumb);
+            card.appendChild(meta);
+            card.appendChild(title);
+            card.appendChild(desc);
+            els.overviewGrid.appendChild(card);
+          });
+
+          // Closing card
+          const closingPageIdx = state.photos.length + 1;
+          const closingCard = document.createElement("div");
+          closingCard.className = "overview-card" + (state.currentIndex === closingPageIdx ? " is-active" : "");
+          closingCard.tabIndex = 0;
+          closingCard.setAttribute("role", "button");
+          closingCard.setAttribute("aria-label", "마무리 페이지 열기");
+          closingCard.addEventListener("click", () => goToPage(closingPageIdx));
+          closingCard.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              goToPage(closingPageIdx);
+            }
+          });
+          closingCard.innerHTML = `
+            <div class="overview-thumb overview-special-thumb">
+              <span class="overview-special-label">CLOSING</span>
+              <h4 class="overview-special-heading">마무리 문구</h4>
+            </div>
+            <div class="overview-card-meta">${pad2(closingPageIdx + 1)} / ${pad2(totalPages)} · 마지막 쪽</div>
+            <h3 class="overview-card-title">마무리</h3>
+            <p class="overview-card-desc"></p>
+          `;
+          closingCard.querySelector(".overview-card-desc").textContent =
+            state.closingMessage.trim() || "마무리 문구가 아직 작성되지 않았습니다.";
+          els.overviewGrid.appendChild(closingCard);
+        }
+
+        function render() {
+          const hasPhotos = state.photos.length > 0;
+
+          els.emptyState.style.display = hasPhotos ? "none" : "block";
+          els.workspaceState.style.display = hasPhotos ? "block" : "none";
+
+          els.exportPdfBtn.disabled = !hasPhotos || state.isExporting;
+          els.exportPngBtn.disabled = !hasPhotos || state.isExporting;
+          els.navSingleViewBtn.disabled = !hasPhotos;
+          els.navGridViewBtn.disabled = !hasPhotos;
+          els.navClearBtn.disabled = !hasPhotos;
+
+          els.navSingleViewBtn.classList.toggle("is-active", hasPhotos && state.viewMode === "single");
+          els.navGridViewBtn.classList.toggle("is-active", hasPhotos && state.viewMode === "grid");
+
+          if (!hasPhotos) return;
+
+          const total = getTotalPages();
+          els.albumCountMeta.textContent = `사진 ${state.photos.length}장 · 총 ${total}쪽 (표지·마무리 포함)`;
+          els.fontGothicBtn.classList.toggle("is-active", state.albumFont === "gothic");
+          els.fontMyeongjoBtn.classList.toggle("is-active", state.albumFont === "myeongjo");
+          els.fontHandwritingBtn.classList.toggle("is-active", state.albumFont === "handwriting");
+          els.fontBatangBtn.classList.toggle("is-active", state.albumFont === "batang");
+          els.fontDodumBtn.classList.toggle("is-active", state.albumFont === "dodum");
+          els.fontPenBtn.classList.toggle("is-active", state.albumFont === "pen");
+          els.themeWhiteBtn.classList.toggle("is-active", state.albumTheme === "white");
+          els.themeBeigeBtn.classList.toggle("is-active", state.albumTheme === "beige");
+          els.themeNavyBtn.classList.toggle("is-active", state.albumTheme === "navy");
+          els.themeSageBtn.classList.toggle("is-active", state.albumTheme === "sage");
+          els.themeBlushBtn.classList.toggle("is-active", state.albumTheme === "blush");
+          els.themeCharcoalBtn.classList.toggle("is-active", state.albumTheme === "charcoal");
+          els.styleClassicBtn.classList.toggle("is-active", state.albumStyle === "classic");
+          els.stylePolaroidBtn.classList.toggle("is-active", state.albumStyle === "polaroid");
+          els.styleMagazineBtn.classList.toggle("is-active", state.albumStyle === "magazine");
+          els.styleGalleryBtn.classList.toggle("is-active", state.albumStyle === "gallery");
+          els.pageSheet.setAttribute("data-font", state.albumFont);
+          els.overviewGrid.setAttribute("data-font", state.albumFont);
+          els.printPages.setAttribute("data-font", state.albumFont);
+          els.pageSheet.setAttribute("data-theme", state.albumTheme);
+          els.overviewGrid.setAttribute("data-theme", state.albumTheme);
+          els.printPages.setAttribute("data-theme", state.albumTheme);
+          els.pageSheet.setAttribute("data-style", state.albumStyle);
+          els.overviewGrid.setAttribute("data-style", state.albumStyle);
+          els.printPages.setAttribute("data-style", state.albumStyle);
+          els.orientLandscapeBtn.classList.toggle("is-active", state.pdfOrientation === "landscape");
+          els.orientPortraitBtn.classList.toggle("is-active", state.pdfOrientation === "portrait");
+
+          els.singleViewPane.style.display = state.viewMode === "single" ? "flex" : "none";
+          els.gridViewPane.style.display = state.viewMode === "grid" ? "block" : "none";
+
+          if (state.viewMode === "grid") {
+            renderOverviewGrid();
+            return;
+          }
+
+          const idx1 = state.currentIndex + 1;
+          const onCover = isCoverPage();
+          const onClosing = isClosingPage();
+
+          if (onCover) {
+            els.pageCounter.textContent = `${pad2(idx1)} / ${pad2(total)} · 표지`;
+          } else if (onClosing) {
+            els.pageCounter.textContent = `${pad2(idx1)} / ${pad2(total)} · 마무리`;
+          } else {
+            els.pageCounter.textContent = `${pad2(idx1)} / ${pad2(total)}`;
+          }
+          els.pagerStatus.textContent = `${idx1} / ${total}`;
+
+          els.coverPageView.style.display = onCover ? "flex" : "none";
+          els.photoPageView.style.display = !onCover && !onClosing ? "" : "none";
+          els.closingPageView.style.display = onClosing ? "flex" : "none";
+          els.photoSheetActions.style.visibility = !onCover && !onClosing ? "visible" : "hidden";
+
+          if (onCover) {
+            if (document.activeElement !== els.coverTitleInput) {
+              els.coverTitleInput.value = state.albumTitle;
+            }
+            if (document.activeElement !== els.coverSubtitleInput) {
+              els.coverSubtitleInput.value = state.coverSubtitle;
+            }
+            if (document.activeElement !== els.coverAuthorInput) {
+              els.coverAuthorInput.value = state.coverAuthor;
+            }
+            if (document.activeElement !== els.coverDateInput) {
+              els.coverDateInput.value = state.coverDate;
+            }
+          } else if (onClosing) {
+            if (document.activeElement !== els.closingMessageInput) {
+              els.closingMessageInput.value = state.closingMessage;
+            }
+          } else {
+            const photoIdx = getCurrentPhotoIndex();
+            const current = state.photos[photoIdx];
+            els.currentPhotoImg.src = current.src;
+            els.currentPhotoImg.alt = current.title || `앨범 사진 ${photoIdx + 1}`;
+
+            if (document.activeElement !== els.photoTitleInput) {
+              els.photoTitleInput.value = current.title;
+            }
+            if (document.activeElement !== els.photoDescInput) {
+              els.photoDescInput.value = current.description;
+            }
+
+            els.moveLeftBtn.disabled = photoIdx === 0;
+            els.moveRightBtn.disabled = photoIdx === state.photos.length - 1;
+          }
+
+          const atStart = state.currentIndex === 0;
+          const atEnd = state.currentIndex === total - 1;
+
+          els.prevBtn.disabled = atStart;
+          els.sidePrevBtn.disabled = atStart;
+          els.nextBtn.disabled = atEnd;
+          els.sideNextBtn.disabled = atEnd;
+
+          renderFilmstrip();
+        }
+
+        // Helper: Wrap text for Canvas 2D (supports Korean character wrapping & English word wrapping)
+        function wrapCanvasText(ctx, text, maxWidth) {
+          if (!text) return [];
+          const paragraphs = String(text).split(/\r?\n/);
+          const lines = [];
+
+          for (const para of paragraphs) {
+            if (para.trim() === "") {
+              lines.push("");
+              continue;
+            }
+            let currentLine = "";
+            for (let i = 0; i < para.length; i++) {
+              const ch = para[i];
+              const testLine = currentLine + ch;
+              if (ctx.measureText(testLine).width > maxWidth && currentLine.length > 0) {
+                // If breaking inside an ASCII word, try to break at the last space
+                const lastSpace = currentLine.lastIndexOf(" ");
+                if (lastSpace > 0 && /[a-zA-Z0-9]/.test(ch)) {
+                  lines.push(currentLine.slice(0, lastSpace));
+                  currentLine = currentLine.slice(lastSpace + 1) + ch;
+                } else {
+                  lines.push(currentLine);
+                  currentLine = ch === " " ? "" : ch;
+                }
+              } else {
+                currentLine = testLine;
+              }
+            }
+            if (currentLine) {
+              lines.push(currentLine);
+            }
+          }
+          return lines;
+        }
+
+        function loadImageElement(src) {
+          return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => reject(new Error("이미지 로딩 실패"));
+            img.src = src;
+          });
+        }
+
+        function getCanvasFontConfig() {
+          return ALBUM_FONTS[state.albumFont] || ALBUM_FONTS.myeongjo;
+        }
+
+        async function ensureAlbumFontLoaded() {
+          if (!document.fonts) return;
+          const fontCfg = getCanvasFontConfig();
+          try {
+            await Promise.all(fontCfg.loadSpecs.map((spec) => document.fonts.load(spec)));
+          } catch (e) {
+            console.warn(e);
+          }
+          await document.fonts.ready;
+        }
+
+        async function renderPageToCanvas(photo, pageIndex, totalPages, orientation) {
+          const isLandscape = orientation === "landscape";
+          // High-res ~150 DPI A4 dimensions
+          const W = isLandscape ? 1754 : 1240;
+          const H = isLandscape ? 1240 : 1754;
+
+          const canvas = document.createElement("canvas");
+          canvas.width = W;
+          canvas.height = H;
+          const ctx = canvas.getContext("2d");
+
+          const theme = ALBUM_THEMES[state.albumTheme] || ALBUM_THEMES.white;
+          const fontCfg = getCanvasFontConfig();
+          const styleKey = state.albumStyle || "classic";
+
+          // Theme paper background
+          ctx.fillStyle = theme.bg;
+          ctx.fillRect(0, 0, W, H);
+
+          const marginX = isLandscape ? 104 : 88;
+          const marginTop = isLandscape ? 72 : 84;
+          const marginBottom = isLandscape ? 76 : 88;
+          const contentW = W - marginX * 2;
+
+          // Header line: Album title (left) + Page number (right)
+          const headerY = marginTop;
+          ctx.fillStyle = theme.inkMuted;
+          ctx.font = `500 ${Math.round(20 * fontCfg.scale)}px ${fontCfg.family}`;
+          ctx.textAlign = "left";
+          ctx.textBaseline = "top";
+          ctx.fillText(state.albumTitle.trim() || "나의 사진 앨범", marginX, headerY);
+
+          ctx.font = '500 20px "JetBrains Mono", monospace';
+          ctx.textAlign = "right";
+          ctx.fillText(`${pad2(pageIndex + 1)} / ${pad2(totalPages)}`, W - marginX, headerY);
+
+          const dividerY = headerY + 38;
+          ctx.strokeStyle = theme.divider;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(marginX, dividerY);
+          ctx.lineTo(W - marginX, dividerY);
+          ctx.stroke();
+
+          const titleText = (photo.title || "").trim();
+          const descText = (photo.description || "").trim();
+
+          const titleFontSize = Math.round(34 * fontCfg.scale);
+          const descFontSize = Math.round(21 * fontCfg.scale);
+          const titleFont = `700 ${titleFontSize}px ${fontCfg.family}`;
+          const descFont = `400 ${descFontSize}px ${fontCfg.family}`;
+          const titleLineH = Math.round(48 * fontCfg.scale);
+          const descLineH = Math.round(34 * fontCfg.scale);
+
+          const img = await loadImageElement(photo.src);
+
+          if (styleKey === "polaroid") {
+            const cardMaxW = Math.min(contentW, isLandscape ? 880 : 900);
+            const cardTop = dividerY + 32;
+            const cardMaxH = H - marginBottom - cardTop;
+            const cardPad = 36;
+            const captionMaxW = cardMaxW - cardPad * 2;
+
+            ctx.font = titleFont;
+            const titleLines = titleText ? wrapCanvasText(ctx, titleText, captionMaxW).slice(0, 2) : [];
+            ctx.font = descFont;
+            const descLines = descText ? wrapCanvasText(ctx, descText, captionMaxW).slice(0, 4) : [];
+
+            const captionGap = titleLines.length && descLines.length ? 12 : 0;
+            const captionHeight =
+              (titleLines.length ? titleLines.length * titleLineH : 0) +
+              captionGap +
+              (descLines.length ? descLines.length * descLineH : 0);
+
+            const chinH = Math.max(120, captionHeight + 56);
+            const photoMaxW = cardMaxW - cardPad * 2;
+            const photoMaxH = cardMaxH - cardPad - chinH;
+
+            const scale = Math.min(photoMaxW / img.naturalWidth, photoMaxH / img.naturalHeight);
+            const drawW = img.naturalWidth * scale;
+            const drawH = img.naturalHeight * scale;
+
+            const cardW = Math.max(drawW + cardPad * 2, Math.min(cardMaxW, 660));
+            const cardH = cardPad + drawH + chinH;
+            const cardX = (W - cardW) / 2;
+            const cardY = cardTop + (cardMaxH - cardH) / 2;
+
+            ctx.save();
+            ctx.shadowColor = "rgba(0, 0, 0, 0.14)";
+            ctx.shadowBlur = 28;
+            ctx.shadowOffsetY = 12;
+            ctx.fillStyle = theme.card || theme.bg;
+            ctx.fillRect(cardX, cardY, cardW, cardH);
+            ctx.restore();
+
+            ctx.strokeStyle = theme.border;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(cardX, cardY, cardW, cardH);
+
+            const drawX = cardX + (cardW - drawW) / 2;
+            const drawY = cardY + cardPad;
+            ctx.fillStyle = theme.mat;
+            ctx.fillRect(drawX, drawY, drawW, drawH);
+            ctx.drawImage(img, drawX, drawY, drawW, drawH);
+            ctx.strokeStyle = theme.border;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(drawX, drawY, drawW, drawH);
+
+            if (captionHeight > 0) {
+              let cursorY = drawY + drawH + (chinH - captionHeight) / 2;
+              ctx.textAlign = "center";
+              ctx.textBaseline = "top";
+              if (titleLines.length) {
+                ctx.fillStyle = theme.ink;
+                ctx.font = titleFont;
+                for (const line of titleLines) {
+                  ctx.fillText(line, W / 2, cursorY);
+                  cursorY += titleLineH;
+                }
+                cursorY += captionGap;
+              }
+              if (descLines.length) {
+                ctx.fillStyle = theme.inkSub;
+                ctx.font = descFont;
+                for (const line of descLines) {
+                  ctx.fillText(line, W / 2, cursorY);
+                  cursorY += descLineH;
+                }
+              }
+            }
+
+            return canvas;
+          }
+
+          if (styleKey === "magazine") {
+            const topY = dividerY + 40;
+            const availH = H - marginBottom - topY;
+
+            if (isLandscape) {
+              const photoColW = Math.round(contentW * 0.6);
+              const colGap = 54;
+              const textX = marginX + photoColW + colGap;
+              const textW = contentW - photoColW - colGap;
+
+              const scale = Math.min(photoColW / img.naturalWidth, availH / img.naturalHeight);
+              const drawW = img.naturalWidth * scale;
+              const drawH = img.naturalHeight * scale;
+              const drawX = marginX + (photoColW - drawW) / 2;
+              const drawY = topY + (availH - drawH) / 2;
+
+              ctx.fillStyle = theme.mat;
+              ctx.fillRect(drawX, drawY, drawW, drawH);
+              ctx.drawImage(img, drawX, drawY, drawW, drawH);
+
+              ctx.font = `700 ${Math.round(38 * fontCfg.scale)}px ${fontCfg.family}`;
+              const magTitleLines = titleText ? wrapCanvasText(ctx, titleText, textW).slice(0, 3) : [];
+              const magTitleH = Math.round(52 * fontCfg.scale);
+
+              ctx.font = descFont;
+              const magDescLines = descText ? wrapCanvasText(ctx, descText, textW).slice(0, 10) : [];
+
+              const gapAfterRule = 22;
+              const gapBetween = magTitleLines.length && magDescLines.length ? 22 : 0;
+              const blockH =
+                4 +
+                gapAfterRule +
+                magTitleLines.length * magTitleH +
+                gapBetween +
+                magDescLines.length * descLineH;
+
+              let cursorY = topY + Math.max(0, (availH - blockH) / 2);
+
+              ctx.fillStyle = theme.ink;
+              ctx.fillRect(textX, cursorY, 56, 4);
+              cursorY += 4 + gapAfterRule;
+
+              ctx.textAlign = "left";
+              ctx.textBaseline = "top";
+              if (magTitleLines.length) {
+                ctx.fillStyle = theme.ink;
+                ctx.font = `700 ${Math.round(38 * fontCfg.scale)}px ${fontCfg.family}`;
+                for (const line of magTitleLines) {
+                  ctx.fillText(line, textX, cursorY);
+                  cursorY += magTitleH;
+                }
+                cursorY += gapBetween;
+              }
+              if (magDescLines.length) {
+                ctx.fillStyle = theme.inkSub;
+                ctx.font = descFont;
+                for (const line of magDescLines) {
+                  ctx.fillText(line, textX, cursorY);
+                  cursorY += descLineH;
+                }
+              }
+            } else {
+              ctx.font = titleFont;
+              const titleLines = titleText ? wrapCanvasText(ctx, titleText, contentW).slice(0, 2) : [];
+              ctx.font = descFont;
+              const descLines = descText ? wrapCanvasText(ctx, descText, contentW).slice(0, 5) : [];
+
+              const captionGap = titleLines.length && descLines.length ? 14 : 0;
+              const captionHeight =
+                26 +
+                (titleLines.length ? titleLines.length * titleLineH : 0) +
+                captionGap +
+                (descLines.length ? descLines.length * descLineH : 0);
+
+              const photoMaxH = availH - captionHeight - 36;
+              const scale = Math.min(contentW / img.naturalWidth, photoMaxH / img.naturalHeight);
+              const drawW = img.naturalWidth * scale;
+              const drawH = img.naturalHeight * scale;
+              const drawX = marginX + (contentW - drawW) / 2;
+              const drawY = topY + (photoMaxH - drawH) / 2;
+
+              ctx.fillStyle = theme.mat;
+              ctx.fillRect(drawX, drawY, drawW, drawH);
+              ctx.drawImage(img, drawX, drawY, drawW, drawH);
+
+              let cursorY = H - marginBottom - captionHeight;
+              ctx.fillStyle = theme.ink;
+              ctx.fillRect(marginX, cursorY, 56, 4);
+              cursorY += 22;
+
+              ctx.textAlign = "left";
+              ctx.textBaseline = "top";
+              if (titleLines.length) {
+                ctx.fillStyle = theme.ink;
+                ctx.font = titleFont;
+                for (const line of titleLines) {
+                  ctx.fillText(line, marginX, cursorY);
+                  cursorY += titleLineH;
+                }
+                cursorY += captionGap;
+              }
+              if (descLines.length) {
+                ctx.fillStyle = theme.inkSub;
+                ctx.font = descFont;
+                for (const line of descLines) {
+                  ctx.fillText(line, marginX, cursorY);
+                  cursorY += descLineH;
+                }
+              }
+            }
+
+            return canvas;
+          }
+
+          if (styleKey === "gallery") {
+            const plaqueW = Math.min(contentW, 760);
+            ctx.font = titleFont;
+            const titleLines = titleText ? wrapCanvasText(ctx, titleText, plaqueW).slice(0, 2) : [];
+            ctx.font = descFont;
+            const descLines = descText ? wrapCanvasText(ctx, descText, plaqueW).slice(0, 4) : [];
+
+            const captionGap = titleLines.length && descLines.length ? 12 : 0;
+            const innerCaptionH =
+              (titleLines.length ? titleLines.length * titleLineH : 0) +
+              captionGap +
+              (descLines.length ? descLines.length * descLineH : 0);
+            const captionHeight = innerCaptionH > 0 ? innerCaptionH + 40 : 0;
+            const captionTopGap = captionHeight > 0 ? 34 : 0;
+
+            const matPad = isLandscape ? 36 : 30;
+            const frameTop = dividerY + 34;
+            const frameMaxH = H - marginBottom - captionHeight - captionTopGap - frameTop;
+            const frameMaxW = contentW - 24;
+
+            const scale = Math.min(
+              (frameMaxW - matPad * 2) / img.naturalWidth,
+              (frameMaxH - matPad * 2) / img.naturalHeight
+            );
+            const drawW = img.naturalWidth * scale;
+            const drawH = img.naturalHeight * scale;
+            const outerW = drawW + matPad * 2;
+            const outerH = drawH + matPad * 2;
+            const outerX = (W - outerW) / 2;
+            const outerY = frameTop + (frameMaxH - outerH) / 2;
+            const drawX = outerX + matPad;
+            const drawY = outerY + matPad;
+
+            ctx.fillStyle = theme.mat;
+            ctx.fillRect(outerX, outerY, outerW, outerH);
+            ctx.strokeStyle = theme.ink;
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(outerX, outerY, outerW, outerH);
+
+            ctx.strokeStyle = theme.border;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(outerX - 8, outerY - 8, outerW + 16, outerH + 16);
+
+            ctx.drawImage(img, drawX, drawY, drawW, drawH);
+            ctx.strokeStyle = theme.border;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(drawX, drawY, drawW, drawH);
+
+            if (captionHeight > 0) {
+              const plaqueTop = H - marginBottom - captionHeight;
+              const ruleHalf = Math.min(plaqueW, 440) / 2;
+              ctx.strokeStyle = theme.divider;
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(W / 2 - ruleHalf, plaqueTop);
+              ctx.lineTo(W / 2 + ruleHalf, plaqueTop);
+              ctx.moveTo(W / 2 - ruleHalf, plaqueTop + captionHeight);
+              ctx.lineTo(W / 2 + ruleHalf, plaqueTop + captionHeight);
+              ctx.stroke();
+
+              let cursorY = plaqueTop + 20;
+              ctx.textAlign = "center";
+              ctx.textBaseline = "top";
+              if (titleLines.length) {
+                ctx.fillStyle = theme.ink;
+                ctx.font = titleFont;
+                for (const line of titleLines) {
+                  ctx.fillText(line, W / 2, cursorY);
+                  cursorY += titleLineH;
+                }
+                cursorY += captionGap;
+              }
+              if (descLines.length) {
+                ctx.fillStyle = theme.inkSub;
+                ctx.font = descFont;
+                for (const line of descLines) {
+                  ctx.fillText(line, W / 2, cursorY);
+                  cursorY += descLineH;
+                }
+              }
+            }
+
+            return canvas;
+          }
+
+          // Classic (Default) Layout
+          ctx.font = titleFont;
+          const titleLines = titleText ? wrapCanvasText(ctx, titleText, contentW).slice(0, 2) : [];
+
+          ctx.font = descFont;
+          const descLines = descText ? wrapCanvasText(ctx, descText, contentW).slice(0, 5) : [];
+
+          const captionGap = titleLines.length && descLines.length ? 14 : 0;
+          const captionHeight =
+            (titleLines.length ? titleLines.length * titleLineH : 0) +
+            captionGap +
+            (descLines.length ? descLines.length * descLineH : 0);
+
+          const captionTopGap = captionHeight > 0 ? 36 : 0;
+          const photoTop = dividerY + 34;
+          const photoMaxH = H - marginBottom - captionHeight - captionTopGap - photoTop;
+          const photoMaxW = contentW;
+
+          // Draw Photo
+          const scale = Math.min(photoMaxW / img.naturalWidth, photoMaxH / img.naturalHeight);
+          const drawW = img.naturalWidth * scale;
+          const drawH = img.naturalHeight * scale;
+          const drawX = marginX + (photoMaxW - drawW) / 2;
+          const drawY = photoTop + (photoMaxH - drawH) / 2;
+
+          // Subtle mat frame around photo
+          ctx.fillStyle = theme.mat;
+          ctx.fillRect(drawX - 1, drawY - 1, drawW + 2, drawH + 2);
+          ctx.drawImage(img, drawX, drawY, drawW, drawH);
+          ctx.strokeStyle = theme.border;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(drawX, drawY, drawW, drawH);
+
+          // Draw Caption
+          if (captionHeight > 0) {
+            let cursorY = H - marginBottom - captionHeight;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "top";
+
+            if (titleLines.length) {
+              ctx.fillStyle = theme.ink;
+              ctx.font = titleFont;
+              for (const line of titleLines) {
+                ctx.fillText(line, W / 2, cursorY);
+                cursorY += titleLineH;
+              }
+              cursorY += captionGap;
+            }
+
+            if (descLines.length) {
+              ctx.fillStyle = theme.inkSub;
+              ctx.font = descFont;
+              for (const line of descLines) {
+                ctx.fillText(line, W / 2, cursorY);
+                cursorY += descLineH;
+              }
+            }
+          }
+
+          return canvas;
+        }
+
+        function renderCoverToCanvas(orientation) {
+          const isLandscape = orientation === "landscape";
+          const W = isLandscape ? 1754 : 1240;
+          const H = isLandscape ? 1240 : 1754;
+
+          const canvas = document.createElement("canvas");
+          canvas.width = W;
+          canvas.height = H;
+          const ctx = canvas.getContext("2d");
+
+          const theme = ALBUM_THEMES[state.albumTheme] || ALBUM_THEMES.white;
+          const fontCfg = getCanvasFontConfig();
+          const styleKey = state.albumStyle || "classic";
+
+          ctx.fillStyle = theme.bg;
+          ctx.fillRect(0, 0, W, H);
+
+          const marginX = isLandscape ? 140 : 110;
+          const marginY = isLandscape ? 110 : 140;
+          const contentW = W - marginX * 2;
+
+          if (styleKey === "polaroid") {
+            ctx.save();
+            ctx.shadowColor = "rgba(0, 0, 0, 0.14)";
+            ctx.shadowBlur = 32;
+            ctx.shadowOffsetY = 14;
+            ctx.fillStyle = theme.card || theme.bg;
+            ctx.fillRect(marginX - 40, marginY - 40, contentW + 80, H - (marginY - 40) * 2);
+            ctx.restore();
+            ctx.strokeStyle = theme.border;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(marginX - 40, marginY - 40, contentW + 80, H - (marginY - 40) * 2);
+          } else if (styleKey === "gallery") {
+            ctx.strokeStyle = theme.ink;
+            ctx.lineWidth = 3;
+            ctx.strokeRect(marginX - 44, marginY - 44, contentW + 88, H - (marginY - 44) * 2);
+            ctx.strokeStyle = theme.border;
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(marginX - 28, marginY - 28, contentW + 56, H - (marginY - 28) * 2);
+          } else if (styleKey === "magazine") {
+            ctx.fillStyle = theme.ink;
+            ctx.fillRect(marginX - 40, marginY - 40, 8, H - (marginY - 40) * 2);
+            ctx.strokeStyle = theme.border;
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(marginX - 40, marginY - 40, contentW + 80, H - (marginY - 40) * 2);
+          } else {
+            ctx.strokeStyle = theme.border;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(marginX - 40, marginY - 40, contentW + 80, H - (marginY - 40) * 2);
+          }
+
+          const titleText = state.albumTitle.trim() || "나의 사진 앨범";
+          const subtitleText = state.coverSubtitle.trim();
+          const authorText = state.coverAuthor.trim();
+          const dateText = state.coverDate.trim();
+
+          const coverTitleFont = `700 ${Math.round(84 * fontCfg.scale)}px ${fontCfg.family}`;
+          const coverSubFont = `500 ${Math.round(38 * fontCfg.scale)}px ${fontCfg.family}`;
+          const coverMetaFont = `600 ${Math.round(28 * fontCfg.scale)}px ${fontCfg.family}`;
+
+          const textLimitW = styleKey === "magazine" ? contentW - 40 : contentW;
+          ctx.font = coverTitleFont;
+          const titleLines = wrapCanvasText(ctx, titleText, textLimitW).slice(0, 3);
+          const titleLineH = Math.round(112 * fontCfg.scale);
+
+          ctx.font = coverSubFont;
+          const subtitleLines = subtitleText ? wrapCanvasText(ctx, subtitleText, textLimitW).slice(0, 3) : [];
+          const subtitleLineH = Math.round(54 * fontCfg.scale);
+
+          const metaText = [authorText, dateText].filter(Boolean).join("  ·  ");
+          const hasMeta = metaText.length > 0;
+
+          const totalBlockH =
+            titleLines.length * titleLineH +
+            (subtitleLines.length ? 28 + subtitleLines.length * subtitleLineH : 0) +
+            (hasMeta ? 76 + 34 : 0);
+
+          let cursorY = (H - totalBlockH) / 2;
+
+          if (styleKey === "magazine") {
+            const leftX = marginX + 20;
+            ctx.textAlign = "left";
+            ctx.textBaseline = "top";
+
+            ctx.fillStyle = theme.ink;
+            ctx.fillRect(leftX, cursorY - 44, 90, 5);
+
+            ctx.fillStyle = theme.ink;
+            ctx.font = coverTitleFont;
+            for (const line of titleLines) {
+              ctx.fillText(line, leftX, cursorY);
+              cursorY += titleLineH;
+            }
+
+            if (subtitleLines.length) {
+              cursorY += 28;
+              ctx.fillStyle = theme.inkSub;
+              ctx.font = coverSubFont;
+              for (const line of subtitleLines) {
+                ctx.fillText(line, leftX, cursorY);
+                cursorY += subtitleLineH;
+              }
+            }
+
+            if (hasMeta) {
+              cursorY += 44;
+              ctx.strokeStyle = theme.rule;
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.moveTo(leftX, cursorY);
+              ctx.lineTo(leftX + 280, cursorY);
+              ctx.stroke();
+
+              cursorY += 32;
+              ctx.fillStyle = theme.ink;
+              ctx.font = coverMetaFont;
+              ctx.fillText(metaText, leftX, cursorY);
+            }
+          } else {
+            ctx.textAlign = "center";
+            ctx.textBaseline = "top";
+
+            ctx.fillStyle = theme.ink;
+            ctx.font = coverTitleFont;
+            for (const line of titleLines) {
+              ctx.fillText(line, W / 2, cursorY);
+              cursorY += titleLineH;
+            }
+
+            if (subtitleLines.length) {
+              cursorY += 28;
+              ctx.fillStyle = theme.inkSub;
+              ctx.font = coverSubFont;
+              for (const line of subtitleLines) {
+                ctx.fillText(line, W / 2, cursorY);
+                cursorY += subtitleLineH;
+              }
+            }
+
+            if (hasMeta) {
+              cursorY += 44;
+              ctx.strokeStyle = theme.rule;
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.moveTo(W / 2 - 140, cursorY);
+              ctx.lineTo(W / 2 + 140, cursorY);
+              ctx.stroke();
+
+              cursorY += 32;
+              ctx.fillStyle = theme.ink;
+              ctx.font = coverMetaFont;
+              ctx.fillText(metaText, W / 2, cursorY);
+            }
+          }
+
+          return canvas;
+        }
+
+        function renderClosingToCanvas(orientation) {
+          const isLandscape = orientation === "landscape";
+          const W = isLandscape ? 1754 : 1240;
+          const H = isLandscape ? 1240 : 1754;
+
+          const canvas = document.createElement("canvas");
+          canvas.width = W;
+          canvas.height = H;
+          const ctx = canvas.getContext("2d");
+
+          const theme = ALBUM_THEMES[state.albumTheme] || ALBUM_THEMES.white;
+          const fontCfg = getCanvasFontConfig();
+          const styleKey = state.albumStyle || "classic";
+
+          ctx.fillStyle = theme.bg;
+          ctx.fillRect(0, 0, W, H);
+
+          const marginX = isLandscape ? 140 : 110;
+          const marginY = isLandscape ? 110 : 140;
+          const frameW = W - marginX * 2;
+
+          if (styleKey === "polaroid") {
+            ctx.save();
+            ctx.shadowColor = "rgba(0, 0, 0, 0.14)";
+            ctx.shadowBlur = 32;
+            ctx.shadowOffsetY = 14;
+            ctx.fillStyle = theme.card || theme.bg;
+            ctx.fillRect(marginX - 40, marginY - 40, frameW + 80, H - (marginY - 40) * 2);
+            ctx.restore();
+            ctx.strokeStyle = theme.border;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(marginX - 40, marginY - 40, frameW + 80, H - (marginY - 40) * 2);
+          } else if (styleKey === "gallery") {
+            ctx.strokeStyle = theme.ink;
+            ctx.lineWidth = 3;
+            ctx.strokeRect(marginX - 44, marginY - 44, frameW + 88, H - (marginY - 44) * 2);
+            ctx.strokeStyle = theme.border;
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(marginX - 28, marginY - 28, frameW + 56, H - (marginY - 28) * 2);
+          } else if (styleKey === "magazine") {
+            ctx.fillStyle = theme.ink;
+            ctx.fillRect(marginX - 40, marginY - 40, 8, H - (marginY - 40) * 2);
+            ctx.strokeStyle = theme.border;
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(marginX - 40, marginY - 40, frameW + 80, H - (marginY - 40) * 2);
+          }
+
+          const textMarginX = isLandscape ? 180 : 130;
+          const contentW = W - textMarginX * 2;
+          const msg = state.closingMessage.trim();
+
+          ctx.textAlign = styleKey === "magazine" ? "left" : "center";
+          ctx.textBaseline = "top";
+          const drawAnchorX = styleKey === "magazine" ? marginX + 20 : W / 2;
+
+          if (msg) {
+            ctx.font = `400 ${Math.round(34 * fontCfg.scale)}px ${fontCfg.family}`;
+            const lines = wrapCanvasText(ctx, msg, contentW).slice(0, 14);
+            const lineH = Math.round(58 * fontCfg.scale);
+            const blockH = lines.length * lineH;
+            let cursorY = (H - blockH) / 2;
+            if (styleKey === "magazine") {
+              ctx.fillStyle = theme.ink;
+              ctx.fillRect(drawAnchorX, cursorY - 36, 72, 4);
+            }
+            ctx.fillStyle = theme.ink;
+            for (const line of lines) {
+              ctx.fillText(line, drawAnchorX, cursorY);
+              cursorY += lineH;
+            }
+          } else {
+            ctx.fillStyle = theme.inkMuted;
+            ctx.font = `500 ${Math.round(26 * fontCfg.scale)}px ${fontCfg.family}`;
+            ctx.fillText(state.albumTitle.trim() || "나의 사진 앨범", drawAnchorX, H / 2 - 16);
+          }
+
+          return canvas;
+        }
+
+        function buildPrintFallback() {
+          els.printPages.innerHTML = "";
+          els.printPages.setAttribute("data-font", state.albumFont);
+          els.printPages.setAttribute("data-theme", state.albumTheme);
+          els.printPages.setAttribute("data-style", state.albumStyle);
+          const totalPages = getTotalPages();
+
+          // Cover print page
+          const coverPage = document.createElement("div");
+          coverPage.className = "print-page print-cover-page";
+          const cTitle = document.createElement("h1");
+          cTitle.className = "print-cover-title";
+          cTitle.textContent = state.albumTitle.trim() || "나의 사진 앨범";
+          coverPage.appendChild(cTitle);
+
+          if (state.coverSubtitle.trim()) {
+            const cSub = document.createElement("p");
+            cSub.className = "print-cover-subtitle";
+            cSub.textContent = state.coverSubtitle.trim();
+            coverPage.appendChild(cSub);
+          }
+          const metaStr = [state.coverAuthor.trim(), state.coverDate.trim()].filter(Boolean).join(" · ");
+          if (metaStr) {
+            const cMeta = document.createElement("p");
+            cMeta.className = "print-cover-meta";
+            cMeta.textContent = metaStr;
+            coverPage.appendChild(cMeta);
+          }
+          els.printPages.appendChild(coverPage);
+
+          state.photos.forEach((photo, idx) => {
+            const page = document.createElement("div");
+            page.className = "print-page";
+
+            const top = document.createElement("div");
+            top.className = "print-page-top";
+            top.innerHTML = `<span></span><span>${pad2(idx + 2)} / ${pad2(totalPages)}</span>`;
+            top.firstElementChild.textContent = state.albumTitle.trim() || "나의 사진 앨범";
+
+            const photoBox = document.createElement("div");
+            photoBox.className = "print-page-photo";
+            const img = document.createElement("img");
+            img.src = photo.src;
+            img.alt = photo.title || "";
+            photoBox.appendChild(img);
+
+            const cap = document.createElement("div");
+            cap.className = "print-page-caption";
+            if (photo.title.trim()) {
+              const h2 = document.createElement("h2");
+              h2.textContent = photo.title.trim();
+              cap.appendChild(h2);
+            }
+            if (photo.description.trim()) {
+              const p = document.createElement("p");
+              p.textContent = photo.description.trim();
+              cap.appendChild(p);
+            }
+
+            page.appendChild(top);
+            page.appendChild(photoBox);
+            page.appendChild(cap);
+            els.printPages.appendChild(page);
+          });
+
+          // Closing print page
+          const closingPage = document.createElement("div");
+          closingPage.className = "print-page print-cover-page";
+          const closingP = document.createElement("p");
+          closingP.className = "print-closing-text";
+          closingP.textContent = state.closingMessage.trim() || state.albumTitle.trim() || "나의 사진 앨범";
+          closingPage.appendChild(closingP);
+          els.printPages.appendChild(closingPage);
+        }
+
+        async function exportToPdf() {
+          if (!state.photos.length || state.isExporting) return;
+
+          if (!window.jspdf || !window.jspdf.jsPDF) {
+            buildPrintFallback();
+            showToast("인쇄 대화상자에서 'PDF로 저장'을 선택해 주세요.");
+            window.print();
+            return;
+          }
+
+          state.isExporting = true;
+          els.exportPdfBtn.disabled = true;
+          els.exportPngBtn.disabled = true;
+
+          try {
+            await ensureAlbumFontLoaded();
+
+            const { jsPDF } = window.jspdf;
+            const isLandscape = state.pdfOrientation === "landscape";
+            const doc = new jsPDF({
+              orientation: isLandscape ? "landscape" : "portrait",
+              unit: "mm",
+              format: "a4",
+              compress: true,
+            });
+
+            const pageW = doc.internal.pageSize.getWidth();
+            const pageH = doc.internal.pageSize.getHeight();
+            const totalPages = getTotalPages();
+
+            // 1. Cover Page
+            els.exportPdfBtnLabel.textContent = `PDF 생성 중 (1/${totalPages})`;
+            const coverCanvas = renderCoverToCanvas(state.pdfOrientation);
+            doc.addImage(coverCanvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, pageW, pageH, undefined, "FAST");
+
+            // 2. Photo Pages
+            for (let i = 0; i < state.photos.length; i++) {
+              const pageNum = i + 2;
+              els.exportPdfBtnLabel.textContent = `PDF 생성 중 (${pageNum}/${totalPages})`;
+              const canvas = await renderPageToCanvas(
+                state.photos[i],
+                i + 1,
+                totalPages,
+                state.pdfOrientation
+              );
+              const imgData = canvas.toDataURL("image/jpeg", 0.92);
+              doc.addPage("a4", isLandscape ? "landscape" : "portrait");
+              doc.addImage(imgData, "JPEG", 0, 0, pageW, pageH, undefined, "FAST");
+            }
+
+            // 3. Closing Page
+            els.exportPdfBtnLabel.textContent = `PDF 생성 중 (${totalPages}/${totalPages})`;
+            const closingCanvas = renderClosingToCanvas(state.pdfOrientation);
+            doc.addPage("a4", isLandscape ? "landscape" : "portrait");
+            doc.addImage(closingCanvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, pageW, pageH, undefined, "FAST");
+
+            const safeName = (state.albumTitle.trim() || "photo-album").replace(/[\\/:*?"<>|]/g, "_");
+            doc.save(`${safeName}.pdf`);
+            showToast("PDF 파일이 저장되었습니다.");
+          } catch (err) {
+            console.error(err);
+            showToast("PDF 생성 중 오류가 발생했습니다.");
+          } finally {
+            state.isExporting = false;
+            els.exportPdfBtnLabel.textContent = "PDF로 저장";
+            els.exportPdfBtn.disabled = state.photos.length === 0;
+            els.exportPngBtn.disabled = state.photos.length === 0;
+          }
+        }
+
+        async function exportCurrentPageToPng() {
+          if (!state.photos.length || state.isExporting) return;
+
+          state.isExporting = true;
+          els.exportPngBtn.disabled = true;
+          els.exportPdfBtn.disabled = true;
+          els.exportPngBtnLabel.textContent = "PNG 생성 중...";
+
+          try {
+            await ensureAlbumFontLoaded();
+            const totalPages = getTotalPages();
+            let canvas;
+
+            if (isCoverPage()) {
+              canvas = renderCoverToCanvas(state.pdfOrientation);
+            } else if (isClosingPage()) {
+              canvas = renderClosingToCanvas(state.pdfOrientation);
+            } else {
+              const photoIdx = getCurrentPhotoIndex();
+              canvas = await renderPageToCanvas(
+                state.photos[photoIdx],
+                state.currentIndex,
+                totalPages,
+                state.pdfOrientation
+              );
+            }
+
+            const pngUrl = canvas.toDataURL("image/png");
+            const safeName = (state.albumTitle.trim() || "photo-album").replace(/[\\/:*?"<>|]/g, "_");
+            const link = document.createElement("a");
+            link.href = pngUrl;
+            link.download = `${safeName}-${pad2(state.currentIndex + 1)}.png`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast("현재 페이지 PNG 파일이 저장되었습니다.");
+          } catch (err) {
+            console.error(err);
+            showToast("PNG 생성 중 오류가 발생했습니다.");
+          } finally {
+            state.isExporting = false;
+            els.exportPngBtnLabel.textContent = "PNG로 저장";
+            els.exportPngBtn.disabled = state.photos.length === 0;
+            els.exportPdfBtn.disabled = state.photos.length === 0;
+          }
+        }
+
+        // Event Listeners
+        function triggerUpload() {
+          els.fileInput.value = "";
+          els.fileInput.click();
+        }
+
+        els.fileInput.addEventListener("change", (e) => {
+          handleFiles(e.target.files);
+        });
+
+        els.heroUploadBtn.addEventListener("click", triggerUpload);
+        els.navAddPhotosBtn.addEventListener("click", triggerUpload);
+        els.workspaceAddBtn.addEventListener("click", triggerUpload);
+
+        els.dropzoneBox.addEventListener("click", triggerUpload);
+        els.dropzoneBox.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            triggerUpload();
+          }
+        });
+
+        els.dropzoneBox.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          els.dropzoneBox.classList.add("is-dragover");
+        });
+        els.dropzoneBox.addEventListener("dragleave", () => {
+          els.dropzoneBox.classList.remove("is-dragover");
+        });
+        els.dropzoneBox.addEventListener("drop", (e) => {
+          e.preventDefault();
+          els.dropzoneBox.classList.remove("is-dragover");
+          handleFiles(e.dataTransfer.files);
+        });
+
+        // Window-level drag and drop
+        let dragCounter = 0;
+        window.addEventListener("dragenter", (e) => {
+          if (e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files")) {
+            dragCounter++;
+            els.dragOverlay.classList.add("is-visible");
+          }
+        });
+        window.addEventListener("dragleave", () => {
+          dragCounter = Math.max(0, dragCounter - 1);
+          if (dragCounter === 0) {
+            els.dragOverlay.classList.remove("is-visible");
+          }
+        });
+        window.addEventListener("dragover", (e) => {
+          e.preventDefault();
+        });
+        window.addEventListener("drop", (e) => {
+          e.preventDefault();
+          dragCounter = 0;
+          els.dragOverlay.classList.remove("is-visible");
+          if (e.target !== els.dropzoneBox && !els.dropzoneBox.contains(e.target)) {
+            handleFiles(e.dataTransfer.files);
+          }
+        });
+
+        // Navigation & Editing
+        els.prevBtn.addEventListener("click", () => goToPage(state.currentIndex - 1));
+        els.sidePrevBtn.addEventListener("click", () => goToPage(state.currentIndex - 1));
+        els.nextBtn.addEventListener("click", () => goToPage(state.currentIndex + 1));
+        els.sideNextBtn.addEventListener("click", () => goToPage(state.currentIndex + 1));
+
+        els.moveLeftBtn.addEventListener("click", () => moveCurrentPhoto(-1));
+        els.moveRightBtn.addEventListener("click", () => moveCurrentPhoto(1));
+        els.deletePhotoBtn.addEventListener("click", deleteCurrentPhoto);
+
+        els.albumTitleInput.addEventListener("input", (e) => {
+          state.albumTitle = e.target.value;
+          if (document.activeElement !== els.coverTitleInput) {
+            els.coverTitleInput.value = state.albumTitle;
+          }
+        });
+
+        els.coverTitleInput.addEventListener("input", (e) => {
+          state.albumTitle = e.target.value;
+          if (document.activeElement !== els.albumTitleInput) {
+            els.albumTitleInput.value = state.albumTitle;
+          }
+        });
+
+        els.coverSubtitleInput.addEventListener("input", (e) => {
+          state.coverSubtitle = e.target.value;
+        });
+
+        els.coverAuthorInput.addEventListener("input", (e) => {
+          state.coverAuthor = e.target.value;
+        });
+
+        els.coverDateInput.addEventListener("input", (e) => {
+          state.coverDate = e.target.value;
+        });
+
+        els.closingMessageInput.addEventListener("input", (e) => {
+          state.closingMessage = e.target.value;
+        });
+
+        els.photoTitleInput.addEventListener("input", (e) => {
+          if (!state.photos.length || isCoverPage() || isClosingPage()) return;
+          state.photos[getCurrentPhotoIndex()].title = e.target.value;
+        });
+
+        els.photoDescInput.addEventListener("input", (e) => {
+          if (!state.photos.length || isCoverPage() || isClosingPage()) return;
+          state.photos[getCurrentPhotoIndex()].description = e.target.value;
+        });
+
+        els.navSingleViewBtn.addEventListener("click", () => {
+          if (!state.photos.length) return;
+          state.viewMode = "single";
+          render();
+        });
+
+        els.navGridViewBtn.addEventListener("click", () => {
+          if (!state.photos.length) return;
+          state.viewMode = "grid";
+          render();
+        });
+
+        function selectFont(fontKey) {
+          state.albumFont = fontKey;
+          render();
+          ensureAlbumFontLoaded();
+        }
+
+        els.fontGothicBtn.addEventListener("click", () => selectFont("gothic"));
+        els.fontMyeongjoBtn.addEventListener("click", () => selectFont("myeongjo"));
+        els.fontHandwritingBtn.addEventListener("click", () => selectFont("handwriting"));
+        els.fontBatangBtn.addEventListener("click", () => selectFont("batang"));
+        els.fontDodumBtn.addEventListener("click", () => selectFont("dodum"));
+        els.fontPenBtn.addEventListener("click", () => selectFont("pen"));
+
+        els.themeWhiteBtn.addEventListener("click", () => {
+          state.albumTheme = "white";
+          render();
+        });
+
+        els.themeBeigeBtn.addEventListener("click", () => {
+          state.albumTheme = "beige";
+          render();
+        });
+
+        els.themeNavyBtn.addEventListener("click", () => {
+          state.albumTheme = "navy";
+          render();
+        });
+
+        els.themeSageBtn.addEventListener("click", () => {
+          state.albumTheme = "sage";
+          render();
+        });
+
+        els.themeBlushBtn.addEventListener("click", () => {
+          state.albumTheme = "blush";
+          render();
+        });
+
+        els.themeCharcoalBtn.addEventListener("click", () => {
+          state.albumTheme = "charcoal";
+          render();
+        });
+
+        els.styleClassicBtn.addEventListener("click", () => {
+          state.albumStyle = "classic";
+          render();
+        });
+
+        els.stylePolaroidBtn.addEventListener("click", () => {
+          state.albumStyle = "polaroid";
+          render();
+        });
+
+        els.styleMagazineBtn.addEventListener("click", () => {
+          state.albumStyle = "magazine";
+          render();
+        });
+
+        els.styleGalleryBtn.addEventListener("click", () => {
+          state.albumStyle = "gallery";
+          render();
+        });
+
+        els.orientLandscapeBtn.addEventListener("click", () => {
+          state.pdfOrientation = "landscape";
+          render();
+        });
+
+        els.orientPortraitBtn.addEventListener("click", () => {
+          state.pdfOrientation = "portrait";
+          render();
+        });
+
+        els.navClearBtn.addEventListener("click", () => {
+          if (!state.photos.length) return;
+          els.confirmModal.classList.add("is-open");
+          els.confirmCancelBtn.focus();
+        });
+
+        els.confirmCancelBtn.addEventListener("click", () => {
+          els.confirmModal.classList.remove("is-open");
+        });
+
+        els.confirmClearBtn.addEventListener("click", clearAllPhotos);
+
+        els.confirmModal.addEventListener("click", (e) => {
+          if (e.target === els.confirmModal) {
+            els.confirmModal.classList.remove("is-open");
+          }
+        });
+
+        els.exportPngBtn.addEventListener("click", exportCurrentPageToPng);
+        els.exportPdfBtn.addEventListener("click", exportToPdf);
+
+        els.brandHomeLink.addEventListener("click", (e) => {
+          e.preventDefault();
+          if (state.photos.length) {
+            state.viewMode = "single";
+            render();
+          }
+        });
+
+        // Keyboard arrow navigation when not typing
+        window.addEventListener("keydown", (e) => {
+          const tag = document.activeElement ? document.activeElement.tagName : "";
+          const isEditing = tag === "INPUT" || tag === "TEXTAREA";
+          if (e.key === "Escape" && els.confirmModal.classList.contains("is-open")) {
+            els.confirmModal.classList.remove("is-open");
+            return;
+          }
+          if (isEditing || state.viewMode !== "single" || !state.photos.length) return;
+          if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            goToPage(state.currentIndex - 1);
+          } else if (e.key === "ArrowRight") {
+            e.preventDefault();
+            goToPage(state.currentIndex + 1);
+          }
+        });
+
+        render();
+      })();
+    </script>
+  </body>
+</html>
